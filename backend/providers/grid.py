@@ -249,7 +249,7 @@ class EIAGridIntensityProvider(GridIntensityProvider):
                     "sort[0][direction]":   "desc",
                     "length":               50,  # last ~50 hourly rows covers all fuel types
                 },
-                timeout=10,
+                timeout=4,
             )
             r.raise_for_status()
             rows = r.json().get("response", {}).get("data", [])

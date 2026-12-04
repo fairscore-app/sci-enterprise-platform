@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import GrowthImpact from './components/GrowthImpact.jsx';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Zap, RefreshCw, X, Upload, Download, FileText, Pencil, TriangleAlert, Settings2, Clock, TrendingDown, Cloud, Lightbulb, Plus, MapPin, Smartphone, Car, TreePine, Home } from 'lucide-react';
+import { Zap, RefreshCw, X, Upload, Download, FileText, Pencil, TriangleAlert, Settings2, Clock, TrendingDown, Cloud, Lightbulb, Plus, MapPin, Smartphone, Car, TreePine, Home, Shield, ChevronRight, ChevronLeft } from 'lucide-react';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DESIGN TOKENS - corporate enterprise theme
@@ -153,8 +154,7 @@ function LoadingGlobe() {
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
-html{overflow-x:hidden}
-body{background-color:${T.bg};background-image:radial-gradient(ellipse 900px 600px at 50% 0%,rgba(82,183,136,0.08) 0%,transparent 68%),radial-gradient(rgba(255,255,255,0.032) 1px,transparent 1px);background-size:100% 100%,30px 30px;color:${T.text};font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.6;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{background-color:${T.bg};background-image:radial-gradient(ellipse 900px 600px at 50% 0%,rgba(82,183,136,0.08) 0%,transparent 68%),radial-gradient(rgba(255,255,255,0.032) 1px,transparent 1px);background-size:100% 100%,30px 30px;color:${T.text};font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.6;min-height:100vh;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button{font-family:inherit;cursor:pointer;border:none;border-radius:6px;padding:8px 16px;font-weight:600;transition:all .2s}
 button:disabled{opacity:.5;cursor:not-allowed}
 .btn-primary{background:linear-gradient(135deg,${T.blue},#2c5282);color:#fff}
@@ -162,7 +162,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .btn-secondary{background:${T.surf2};color:${T.text};border:1px solid ${T.border}}
 .btn-secondary:hover:not(:disabled){background:${T.surf}}
 
-.header{padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:rgba(14,16,24,0.82)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.header{padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:rgba(14,16,24,0.82)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid ${T.border}}
 .header-brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
 .header-subtitle{font-size:11px;color:${T.dim};margin-left:8px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .header-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -229,67 +229,6 @@ function Metric({ label, value, unit, color=T.text }) {
 // MOCK DATA — shown when Live Data is OFF
 // Numbers derived from data/apps/AzureDevOps/config.json (190 runs/day, 11 agents)
 // Hour distributions represent build volume per UTC hour summed over 28 days.
-// Business hours 08:00–17:00 CST = 14:00–23:00 UTC; nightly batch at 08:00 UTC (02:00 CST).
-// ══════════════════════════════════════════════════════════════════════════════
-const ADO_MOCK = {
-  ok: true,
-  agents: [
-    { org:'ACME Inc', id:1,  name:'prod-server-tfsbuild01', status:'online',  current_job: null },
-    { org:'ACME Inc', id:2,  name:'prod-server-tfsbuild02', status:'online',  current_job:'Build-CustomerApp' },
-    { org:'ACME Inc', id:3,  name:'prod-server-tfsbuild03', status:'online',  current_job: null },
-    { org:'ACME Inc', id:4,  name:'prod-server-tfsbuild04', status:'online',  current_job: null },
-    { org:'ACME Inc', id:5,  name:'prod-server-tfsbuild05', status:'online',  current_job:'Build-CustomerSign' },
-    { org:'ACME Inc', id:6,  name:'prod-server-tfsbuild06', status:'online',  current_job: null },
-    { org:'ACME Inc', id:7,  name:'prod-server-tfsbuild07', status:'online',  current_job: null },
-    { org:'ACME Inc', id:8,  name:'prod-server-tfsbuild08', status:'offline', current_job: null },
-    { org:'ACME Inc', id:9,  name:'prod-server-tfsbuild09', status:'online',  current_job: null },
-    { org:'ACME Inc', id:10, name:'prod-server-tfsbuild10', status:'online',  current_job: null },
-    { org:'ACME Inc', id:11, name:'prod-server-tfsbuild11', status:'online',  current_job: null },
-  ],
-  agent_utilization: [
-    { org:'ACME Inc', id:1,  name:'prod-server-tfsbuild01', pool:'Default', jobs_28d:612, avg_duration_s:872, utilization_pct:62 },
-    { org:'ACME Inc', id:2,  name:'prod-server-tfsbuild02', pool:'Default', jobs_28d:584, avg_duration_s:934, utilization_pct:59 },
-    { org:'ACME Inc', id:3,  name:'prod-server-tfsbuild03', pool:'Default', jobs_28d:540, avg_duration_s:780, utilization_pct:55 },
-    { org:'ACME Inc', id:4,  name:'prod-server-tfsbuild04', pool:'Default', jobs_28d:498, avg_duration_s:910, utilization_pct:52 },
-    { org:'ACME Inc', id:5,  name:'prod-server-tfsbuild05', pool:'Default', jobs_28d:620, avg_duration_s:855, utilization_pct:63 },
-    { org:'ACME Inc', id:6,  name:'prod-server-tfsbuild06', pool:'Default', jobs_28d:456, avg_duration_s:740, utilization_pct:48 },
-    { org:'ACME Inc', id:7,  name:'prod-server-tfsbuild07', pool:'Default', jobs_28d:430, avg_duration_s:820, utilization_pct:45 },
-    { org:'ACME Inc', id:9,  name:'prod-server-tfsbuild09', pool:'Default', jobs_28d:380, avg_duration_s:690, utilization_pct:38 },
-    { org:'ACME Inc', id:10, name:'prod-server-tfsbuild10', pool:'Default', jobs_28d:410, avg_duration_s:760, utilization_pct:41 },
-    { org:'ACME Inc', id:11, name:'prod-server-tfsbuild11', pool:'Default', jobs_28d:390, avg_duration_s:800, utilization_pct:40 },
-  ],
-  summary_28d: {
-    total_builds: 4920,
-    builds_per_day: 176,
-    by_project: {
-      'ACME Inc/CustomerApp': {
-        builds: 1420,
-        // UTC hours 0-23; peak 14-22 (08:00-16:00 CST), nightly batch spike at 08 UTC
-        hour_distribution: [2,1,1,1,1,2,2,4,22,8,6,5,5,6,52,68,72,80,76,64,48,32,18,8],
-      },
-      'ACME Inc/CustomerSign': {
-        builds: 1040,
-        hour_distribution: [2,1,1,1,1,2,2,4,18,6,5,4,4,5,38,50,54,60,55,48,36,24,14,6],
-      },
-      'ACME Inc/CustomerLeads': {
-        builds: 740,
-        hour_distribution: [1,0,0,0,1,1,1,3,14,4,3,3,3,4,28,36,38,42,40,34,26,18,10,4],
-      },
-      'ACME Inc/CustomerService': {
-        builds: 860,
-        hour_distribution: [1,1,0,0,1,1,1,3,16,5,4,3,3,5,32,42,44,48,46,38,30,20,12,4],
-      },
-      'ACME Inc/CustomerTask': {
-        builds: 860,
-        hour_distribution: [1,1,0,0,1,1,1,3,16,5,4,3,3,5,30,40,42,46,44,36,28,18,10,4],
-      },
-    },
-  },
-  carbon_per_agent_gco2e: 12.45,
-  total_carbon_gco2e: 136.9,
-  grid_intensity_gco2_kwh: 420,
-};
-
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN APP
 // ══════════════════════════════════════════════════════════════════════════════
@@ -400,7 +339,7 @@ export default function App() {
     app_name: '', provider: '', server_type: '', region: '',
     server_count: 1, cpu_utilization_percent: 50,
     memory_utilization_percent: 50, network_egress_gbps: 0,
-    functional_unit_type: 'request', functional_unit_per_hour: 1000,
+    functional_unit_type: 'request', functional_unit_per_hour: 1000, expected_growth: '10',
     vcpus: 8, memory_gb: 32, cpu_tdp_watts: 200, pue: 1.5,
     workload_pattern: 'continuous',
     cacri_mission_critical: false,
@@ -421,7 +360,7 @@ export default function App() {
   const [adoLoading, setAdoLoading] = useState(false);
   const [error, setError] = useState(null);
   const [liveMode, setLiveMode] = useState(false);
-  const [gridProvider, setGridProvider]           = useState('static');
+  const [gridProvider, setGridProvider]           = useState('eia');
   const [availableGridProviders, setAvailableGridProviders] = useState([{ id: 'static', label: 'Static (built-in)' }]);
   // incremented to invalidate in-flight ADO fetches when mode changes or a different app is selected
   const adoFetchId = useRef(0);
@@ -439,14 +378,8 @@ export default function App() {
     if (selectedApp?.app_name === 'AzureDevOps') {
       setAdoDetails(null);
       setAdoError(null);
-      if (!liveMode) {
-        adoFetchId.current++; // discard any in-flight live fetch
-        setAdoDetails(ADO_MOCK);
-        setAdoLoading(false);
-      } else {
-        setAdoLoading(true);
-        doAdoFetch();
-      }
+      setAdoLoading(true);
+      doAdoFetch();
     }
   }, [liveMode, gridProvider]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -539,6 +472,148 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  // ── Tutorial + Turnstile state ──────────────────────────────────────────────
+  const [tutorialOpen,       setTutorialOpen]       = useState(false);
+  const [tutorialStep,       setTutorialStep]       = useState(0);
+  const [turnstileSiteKey,   setTurnstileSiteKey]   = useState('');
+  const [turnstileEnabled,   setTurnstileEnabled]   = useState(false);
+  const [turnstileVerifying, setTurnstileVerifying] = useState(false);
+  const [turnstileError,     setTurnstileError]     = useState('');
+  const turnstileRef      = useRef(null);
+  const turnstileRendered = useRef(false);
+
+  const TUTORIAL_STEPS = [
+    {
+      icon: <TreePine size={48} style={{ color: T.green }}/>,
+      title: 'Welcome to FairScore',
+      body:  'Measure, compare, and reduce the carbon footprint of your software — using the Green Software Foundation\'s Software Carbon Intensity (SCI) standard.',
+    },
+    {
+      icon: <div style={{ fontSize:44, fontWeight:800, color:T.amber, letterSpacing:'-2px' }}>SCI</div>,
+      title: 'The SCI Score',
+      body:  'Every app gets a score in gCO₂eq per functional unit — a page view, API call, build, or streaming hour. Lower is better. The formula: (E × I + M) / R — energy times grid intensity, plus embodied hardware carbon, divided by usage.',
+    },
+    {
+      icon: <Zap size={48} style={{ color: T.blue }}/>,
+      title: 'Live Mode',
+      body:  'Toggle Live Mode to pull real-time CPU, memory, network, and functional unit counts from your cloud infrastructure — DigitalOcean, Cloudflare, YouTube, and more. SCI updates to reflect your actual footprint.',
+    },
+    {
+      icon: <TrendingDown size={48} style={{ color: T.green }}/>,
+      title: 'Optimization Recommendations',
+      body:  'Click any app card to see tailored recommendations: relocate to a greener region, time-shift batch jobs to low-carbon grid hours, right-size servers, or migrate to cloud. Each shows an estimated carbon saving and cost impact.',
+    },
+    {
+      icon: <Plus size={48} style={{ color: T.purple }}/>,
+      title: 'Add Your App',
+      body:  'Use "Add Your App" to calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming platforms also get a Scope 3 downstream estimate for viewer device energy.',
+    },
+  ];
+  const VERIFY_STEP = TUTORIAL_STEPS.length;
+
+  // On mount: check session, fetch config, decide whether to show tutorial
+  useEffect(() => {
+    const verified   = sessionStorage.getItem('fairscore_verified');
+    const onboarded  = localStorage.getItem('fairscore_onboarded');
+    fetch('/api/config')
+      .then(r => r.json())
+      .then(cfg => {
+        setTurnstileSiteKey(cfg.turnstile_site_key || '');
+        setTurnstileEnabled(cfg.turnstile_enabled  || false);
+        if (!verified) {
+          setTutorialStep(onboarded ? VERIFY_STEP : 0);
+          setTutorialOpen(true);
+        }
+      })
+      .catch(() => {
+        // If config fetch fails, skip tutorial entirely
+        if (!sessionStorage.getItem('fairscore_verified')) {
+          setTutorialOpen(true);
+          setTutorialStep(0);
+        }
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Render Turnstile widget when we reach the verify step
+  useEffect(() => {
+    if (!tutorialOpen || tutorialStep !== VERIFY_STEP || !turnstileEnabled || !turnstileSiteKey) return;
+    if (!document.getElementById('cf-turnstile-script')) {
+      const s = document.createElement('script');
+      s.id    = 'cf-turnstile-script';
+      s.src   = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+      s.async = true;
+      document.head.appendChild(s);
+    }
+    turnstileRendered.current = false;
+    const tryRender = () => {
+      if (window.turnstile && turnstileRef.current && !turnstileRendered.current) {
+        turnstileRendered.current = true;
+        window.turnstile.render(turnstileRef.current, {
+          sitekey:  turnstileSiteKey,
+          theme:    'dark',
+          callback: handleTurnstileToken,
+        });
+      }
+    };
+    const id = setInterval(tryRender, 150);
+    return () => clearInterval(id);
+  }, [tutorialOpen, tutorialStep, turnstileEnabled, turnstileSiteKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleTurnstileToken = async (token) => {
+    setTurnstileVerifying(true);
+    setTurnstileError('');
+    try {
+      const r    = await fetch('/api/verify-human', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) });
+      const data = await r.json();
+      if (data.success) {
+        sessionStorage.setItem('fairscore_verified', '1');
+        localStorage.setItem('fairscore_onboarded', '1');
+        setTutorialOpen(false);
+      } else {
+        setTurnstileError('Verification failed — please try again.');
+        if (window.turnstile) window.turnstile.reset(turnstileRef.current);
+        turnstileRendered.current = false;
+      }
+    } catch {
+      setTurnstileError('Network error — please refresh and try again.');
+    } finally {
+      setTurnstileVerifying(false);
+    }
+  };
+
+  const completeTutorialDev = () => {
+    sessionStorage.setItem('fairscore_verified', '1');
+    localStorage.setItem('fairscore_onboarded', '1');
+    setTutorialOpen(false);
+  };
+
+  // ── In-page guided tour ────────────────────────────────────────────────────
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStep,   setTourStep]   = useState(0);
+  const [tourRect,   setTourRect]   = useState(null);
+
+  const TOUR_STEPS = [
+    { selector:'[data-tour="app-list"]',    position:'right',  title:'App Rankings',           body:'Every app is ranked by its SCI score — grams of CO₂eq per functional unit. Lower is greener. Click any card to open the full breakdown.' },
+    { selector:'[data-tour="live-toggle"]', position:'bottom', title:'Live Metrics',            body:'Toggle this to pull real-time CPU, memory, network, and functional-unit data from your cloud APIs. SCI recalculates instantly using actual numbers instead of config estimates.' },
+    { selector:'[data-tour="grid-select"]', position:'bottom', title:'Grid Carbon Source',      body:'Choose where carbon intensity data comes from — EIA (US regional), Electricity Maps (global live), or WattTime (marginal emissions). Different sources give different SCI values.' },
+    { selector:'[data-tour="add-app"]',     position:'bottom', title:'Add Your App',            body:'Calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming apps automatically include a Scope 3 estimate for viewer device energy.' },
+    { selector:'[data-tour="app-detail"]',  position:'left',   title:'Recommendations',         body:'After clicking a card you see the full SCI breakdown: operational carbon, embodied hardware carbon, energy usage, and tailored recommendations — region relocation, time-shifting, right-sizing, or cloud migration — each with carbon saving and cost estimates.' },
+  ];
+
+  useEffect(() => {
+    if (!tourActive) { setTourRect(null); return; }
+    const step = TOUR_STEPS[tourStep];
+    const el   = document.querySelector(step.selector);
+    if (!el) { setTourRect(null); return; }
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    setTimeout(() => {
+      const r = el.getBoundingClientRect();
+      setTourRect({ top:r.top, left:r.left, width:r.width, height:r.height });
+    }, 300);
+  }, [tourActive, tourStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const startTour = () => { setTourStep(0); setTourActive(true); };
+
   const setField = (key, value) => {
     setForm(prev => ({ ...prev, [key]: value }));
     setPanelDirty(true);
@@ -596,7 +671,7 @@ export default function App() {
 
       // Inject into the apps list as a fake compare-shaped object
       const { recommendations: recs, ...appData } = data;
-      const appEntry = { app: appData, recommendations: recs || [] };
+      const appEntry = { app: { ...appData, expected_growth: Number(form.expected_growth) }, recommendations: recs || [] };
       setCustomApps(prev => {
         const without = prev.filter(a => a.app.app_name !== data.app_name);
         return [...without, appEntry];
@@ -719,20 +794,55 @@ export default function App() {
     if (selectedApp?.app_name === appName) setSelectedApp(null);
   };
 
+  const editCustomApp = (appName) => {
+    const entry = customApps.find(a => a.app.app_name === appName);
+    if (!entry) return;
+    const d = entry.app;
+    const isOnPrem = !d.server_type || d.server_type === 'custom-hardware';
+    const guessProvider = (st) => {
+      if (!st) return 'On-Premises';
+      if (st.startsWith('aws-'))   return 'AWS';
+      if (st.startsWith('gcp-'))   return 'GCP';
+      if (st.startsWith('azure-')) return 'Azure';
+      if (st.startsWith('do-'))    return 'DigitalOcean';
+      return 'On-Premises';
+    };
+    setForm(prev => ({
+      ...prev,
+      app_name:                   d.app_name        ?? prev.app_name,
+      provider:                   isOnPrem ? 'On-Premises' : guessProvider(d.server_type),
+      server_type:                isOnPrem ? '' : (d.server_type ?? prev.server_type),
+      region:                     d.region          ?? prev.region,
+      server_count:               d.server_count    ?? prev.server_count,
+      cpu_utilization_percent:    d.cpu_utilization_percent    ?? prev.cpu_utilization_percent,
+      memory_utilization_percent: d.memory_utilization_percent ?? prev.memory_utilization_percent,
+      network_egress_gbps:        d.network_egress_gbps        ?? 0,
+      functional_unit_type:       d.functional_unit  ?? prev.functional_unit_type,
+      functional_unit_per_hour:   d.functional_unit_count ?? prev.functional_unit_per_hour,
+      workload_pattern:           d.workload_pattern ?? prev.workload_pattern,
+      cacri_mission_critical:     d.cacri_mission_critical  ?? prev.cacri_mission_critical,
+      cacri_rto_minutes:          d.cacri_rto_minutes       ?? prev.cacri_rto_minutes,
+      cacri_failover_share:       d.cacri_failover_share    ?? prev.cacri_failover_share,
+      cacri_vm_boot_minutes:      d.cacri_vm_boot_minutes   ?? prev.cacri_vm_boot_minutes,
+      cacri_server_age_years:     d.cacri_server_age_years  ?? prev.cacri_server_age_years,
+      cacri_warmup_buffer_min:    d.cacri_warmup_buffer_min ?? prev.cacri_warmup_buffer_min,
+      cacri_peak_start_hr:  d.cacri_peak_start_hr != null ? String(d.cacri_peak_start_hr) : '',
+      cacri_peak_end_hr:    d.cacri_peak_end_hr   != null ? String(d.cacri_peak_end_hr)   : '',
+      expected_growth:      d.expected_growth != null ? String(d.expected_growth) : '10',
+      ...(isOnPrem ? { vcpus: d.vcpus ?? prev.vcpus, memory_gb: d.memory_gb ?? prev.memory_gb, cpu_tdp_watts: d.cpu_tdp_watts ?? prev.cpu_tdp_watts, pue: d.pue ?? prev.pue } : {}),
+    }));
+    setPanelDirty(false);
+    setPanelOpen(true);
+  };
+
   const selectApp = (app) => {
     setSelectedApp(app.app);
     setRecommendations(app.recommendations || []);
     if (app.app.app_name === 'AzureDevOps') {
       setAdoDetails(null);
       setAdoError(null);
-      if (!liveMode) {
-        adoFetchId.current++; // discard any in-flight live fetch
-        setAdoDetails(ADO_MOCK);
-        setAdoLoading(false);
-      } else {
-        setAdoLoading(true);
-        doAdoFetch();
-      }
+      setAdoLoading(true);
+      doAdoFetch();
     } else {
       adoFetchId.current++; // discard any in-flight ADO fetch when navigating away
       setAdoDetails(null);
@@ -840,7 +950,7 @@ export default function App() {
       <style>{CSS}</style>
 
       {/* HEADER */}
-      <div className="header" style={{ background:T.surf, borderBottom:`1px solid ${T.border}`, position:'sticky', top:0, zIndex:10 }}>
+      <div className="header" style={{ position:'sticky', top:0, zIndex:100 }}>
         <div className="header-brand">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <line x1="2" y1="7" x2="22" y2="7"/>
@@ -861,6 +971,7 @@ export default function App() {
         </div>
         <div className="header-controls">
           <button
+            data-tour="live-toggle"
             className={liveMode ? 'btn-primary' : 'btn-secondary'}
             onClick={() => setLiveMode(v => !v)}
             title={liveMode ? 'Using live Prometheus metrics' : 'Using static config values'}
@@ -869,6 +980,7 @@ export default function App() {
           </button>
           {availableGridProviders.length > 0 && (
             <select
+              data-tour="grid-select"
               value={gridProvider}
               onChange={e => setGridProvider(e.target.value)}
               title="Grid carbon intensity data source"
@@ -887,11 +999,14 @@ export default function App() {
               ))}
             </select>
           )}
-          <button className="btn-primary" onClick={() => { setPanelOpen(true); setPanelDirty(false); }}>
+          <button data-tour="add-app" className="btn-primary" onClick={() => { setPanelOpen(true); setPanelDirty(false); }}>
             <Plus size={14} style={{verticalAlign:'middle',marginRight:4}}/>Add Your App
           </button>
           <button className="btn-secondary header-refresh" onClick={() => fetchData(liveMode, gridProvider)}>
             <RefreshCw size={13} style={{verticalAlign:'middle',marginRight:4}}/>Refresh
+          </button>
+          <button className="btn-secondary" onClick={startTour} title="Take a guided tour" style={{ padding:'5px 10px' }}>
+            ? Tour
           </button>
         </div>
       </div>
@@ -918,7 +1033,7 @@ export default function App() {
 
               {/* APP COMPARISON GRID */}
               <Card title="Application SCI Comparison" badge={liveMode ? 'live metrics' : 'static metrics'} style={{ marginBottom:20 }}>
-                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
+                <div data-tour="app-list" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
                   {visible.map((item, i) => {
                     const app = item.app;
                     const color = getSCIColor(app.sci);
@@ -929,13 +1044,20 @@ export default function App() {
                         onMouseEnter={e => e.currentTarget.style.borderColor = T.blue}
                         onMouseLeave={e => { if(selectedApp?.app_name !== app.app_name) e.currentTarget.style.borderColor = T.border }}
                       >
-                        {/* Remove button for custom apps */}
+                        {/* Edit / Remove buttons for custom apps */}
                         {app.is_custom && (
-                          <button
-                            onClick={e => { e.stopPropagation(); removeCustomApp(app.app_name); }}
-                            style={{ position:'absolute', top:8, right:8, background:T.red+'33', border:'none', borderRadius:4, color:T.red, fontSize:12, padding:'2px 6px', cursor:'pointer', lineHeight:1 }}
-                            title="Remove custom app"
-                          ><X size={14}/></button>
+                          <div style={{ position:'absolute', top:8, right:8, display:'flex', gap:4 }}>
+                            <button
+                              onClick={e => { e.stopPropagation(); editCustomApp(app.app_name); }}
+                              style={{ background:T.blue+'33', border:'none', borderRadius:4, color:T.blue, padding:'2px 6px', cursor:'pointer', lineHeight:1 }}
+                              title="Edit custom app"
+                            ><Pencil size={12}/></button>
+                            <button
+                              onClick={e => { e.stopPropagation(); removeCustomApp(app.app_name); }}
+                              style={{ background:T.red+'33', border:'none', borderRadius:4, color:T.red, padding:'2px 6px', cursor:'pointer', lineHeight:1 }}
+                              title="Remove custom app"
+                            ><X size={12}/></button>
+                          </div>
                         )}
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'start', marginBottom:12 }}>
                           <div style={{ fontWeight:600, fontSize:16, paddingRight: app.is_custom ? 24 : 0 }}>{app.app_name}</div>
@@ -983,7 +1105,7 @@ export default function App() {
         {/* SELECTED APP DETAIL */}
         {selectedApp && (
           <>
-            <div className="detail-grid">
+            <div data-tour="app-detail" className="detail-grid">
               
               {/* CARBON BREAKDOWN */}
               <Card title={`${selectedApp.app_name} - Carbon Breakdown`}>
@@ -1012,6 +1134,54 @@ export default function App() {
                 )}
               </Card>
 
+              {/* SCOPE 3 DOWNSTREAM — streaming apps only */}
+              {selectedApp.scope3_downstream_gco2e != null && (
+                <Card title="Scope 3 Downstream — End-User Carbon" badge="estimated">
+                  <div style={{ fontSize:12, color:T.dim, marginBottom:12 }}>
+                    Energy consumed by viewer devices + home networks watching this content.
+                    Not included in SCI (server-side only) but part of the full carbon footprint.
+                  </div>
+
+                  {/* Server vs User carbon comparison bar */}
+                  {(() => {
+                    const serverC = selectedApp.carbon_gco2e || 0;
+                    const userC   = selectedApp.scope3_downstream_gco2e || 0;
+                    const total   = serverC + userC;
+                    const serverPct = total > 0 ? (serverC / total * 100) : 50;
+                    const userPct   = 100 - serverPct;
+                    return (
+                      <div style={{ marginBottom:16 }}>
+                        <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, color:T.dim, marginBottom:4 }}>
+                          <span>Server (SCI scope)</span>
+                          <span>User devices (Scope 3)</span>
+                        </div>
+                        <div style={{ display:'flex', height:14, borderRadius:7, overflow:'hidden' }}>
+                          <div style={{ width:`${serverPct}%`, background:T.red, transition:'width .4s' }}/>
+                          <div style={{ width:`${userPct}%`, background:T.amber, transition:'width .4s' }}/>
+                        </div>
+                        <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, marginTop:4 }}>
+                          <span style={{ color:T.red }}>{serverPct.toFixed(0)}% — {fmtLarge(serverC)} gCO₂eq</span>
+                          <span style={{ color:T.amber }}>{userPct.toFixed(0)}% — {fmtLarge(userC)} gCO₂eq</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+                    <Metric label="Downstream Carbon" value={fmtLarge(selectedApp.scope3_downstream_gco2e)} unit="gCO₂eq/hr" color={T.amber}/>
+                    <Metric label="Viewer Energy" value={fmt(selectedApp.scope3_total_kwh, 3)} unit="kWh/hr" color={T.amber}/>
+                  </div>
+
+                  <div style={{ marginTop:12, padding:'8px 12px', background:T.surf2, borderRadius:6, fontSize:12, display:'flex', gap:16, flexWrap:'wrap' }}>
+                    <span style={{ color:T.dim }}>Viewer region detected:</span>
+                    <span style={{ color:T.text, fontWeight:600 }}>{selectedApp.scope3_user_country} ({selectedApp.scope3_user_em_zone})</span>
+                    <span style={{ color:T.dim }}>Grid:</span>
+                    <span style={{ color:T.blue }}>{selectedApp.scope3_user_grid_gco2_kwh} gCO₂/kWh</span>
+                    <span style={{ color:T.dim }}>Model: {selectedApp.scope3_kwh_per_streaming_hour} kWh/streaming-hr (IEA 2023)</span>
+                  </div>
+                </Card>
+              )}
+
               {/* KEY METRICS */}
               <Card title="Key Metrics">
                 <div className="metrics-grid">
@@ -1034,10 +1204,12 @@ export default function App() {
               </Card>
             </div>
 
+            <GrowthImpact app={selectedApp} expectedGrowth={selectedApp.expected_growth || 10} />
+
             {/* ADO AGENT DRILL-DOWN — only for AzureDevOps card */}
             {selectedApp.app_name === 'AzureDevOps' && (
               <Card title="Azure DevOps — CI/CD Agent & Pipeline Breakdown"
-                    badge={adoDetails ? (liveMode ? 'live' : 'mock data') : adoLoading ? 'loading…' : 'unavailable'}
+                    badge={adoDetails ? (adoDetails.source === 'mock' ? 'mock data' : 'live') : adoLoading ? 'loading…' : 'unavailable'}
                     style={{ marginBottom:20 }}>
                 {adoLoading && (
                   <div style={{ color:T.dim, padding:16, textAlign:'center' }}>Fetching ADO data…</div>
@@ -1365,6 +1537,11 @@ export default function App() {
                             <div><strong>Recommended:</strong> <span style={{ color:T.green }}>{rec.recommended_region}</span></div>
                             <div><strong>Grid Intensity:</strong> {rec.new_grid_intensity} gCO₂/kWh</div>
                             <div><strong>Renewables:</strong> {rec.renewable_percent}%</div>
+                            {rec.compliance_warnings?.length > 0 && (
+                              <div style={{ gridColumn:'1/-1', marginTop:4, padding:'6px 10px', borderRadius:6, background:'#92400e22', border:'1px solid #92400e66', color:T.amber, fontSize:11, display:'flex', alignItems:'center', gap:6 }}>
+                                <TriangleAlert size={12}/> Data residency risk — this region does not satisfy: <strong>{rec.compliance_warnings.join(', ')}</strong>
+                              </div>
+                            )}
                             {rec.cost_delta_direction === 'cheaper' && (
                               <div><strong>Saves:</strong> <span style={{ color:T.green }}>{fmtMoney(rec.cost_savings_per_month_usd)}/mo ({fmtMoney(rec.cost_savings_per_year_usd)}/yr)</span></div>
                             )}
@@ -1506,17 +1683,17 @@ export default function App() {
                                 <strong>Resilience (R):</strong>{' '}
                                 <span style={{ color: rec.details?.r_score >= 0.8 ? T.green : rec.details?.r_score >= 0.5 ? T.amber : T.red }}>
                                   {rec.details?.r_score}
-                                </span>{' ℹ'}
+                                </span>
                               </div>
-                              <div title="The fewest servers you can safely run without risking your app going down during a failure">
+                              <div>
                                 <strong>CA-CRI floor:</strong>{' '}
-                                {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''}{' ℹ'}
+                                {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''}
                               </div>
-                              <div title="Is this app something the business cannot function without? Affects how many backup servers we keep">
+                              <div>
                                 <strong>Mission critical:</strong>{' '}
                                 {rec.details?.mission_critical
                                   ? <span style={{ color:T.amber }}>Yes</span>
-                                  : <span style={{ color:T.dim }}>No</span>}{' ℹ'}
+                                  : <span style={{ color:T.dim }}>No</span>}
                               </div>
                               {rec.subtype === 'scale_down' && rec.details?.peak_hours && (
                                 <div title="The busiest hours of the day — when the most people are using your app">
@@ -1531,21 +1708,46 @@ export default function App() {
                                 </div>
                               )}
                               {rec.subtype === 'decommission' && rec.details?.server_age_years !== undefined && (
-                                <div title="How old the hardware is — older hardware has less remaining life before it needs replacing, which affects the embodied carbon savings">
+                                <div title="How old the hardware is — set under Redundancy & Resilience when adding your app, or defaults to 2 years. Remaining life = server lifespan minus current age. Affects how much embodied carbon can still be saved by retiring early.">
                                   <strong>Hardware age:</strong>{' '}
                                   {rec.details.server_age_years} yr
                                   {rec.details.remaining_life_years > 0 &&
-                                    <span style={{ color:T.dim }}> ({rec.details.remaining_life_years} yr left)</span>}{' ℹ'}
+                                    <span style={{ color:T.dim }}> ({rec.details.remaining_life_years} yr left)</span>}
                                 </div>
                               )}
                               {rec.subtype === 'decommission' && rec.details?.boavizta_te_kg_co2e_per_server && (
                                 <div title="How much CO₂ it took to manufacture each server — from Boavizta hardware lifecycle database">
                                   <strong>Mfg carbon:</strong>{' '}
                                   {rec.details.boavizta_te_kg_co2e_per_server} kg CO₂eq
-                                  <span style={{ color:T.dim }}> ({rec.details.boavizta_category})</span>{' ℹ'}
+                                  <span style={{ color:T.dim }}> ({rec.details.boavizta_category})</span>
                                 </div>
                               )}
                             </div>
+
+                            {/* Methodology explainer — decommission only */}
+                            {rec.subtype === 'decommission' && (
+                              <div style={{ marginTop:12, padding:'14px 16px', background:T.bg, borderRadius:8, borderLeft:`3px solid ${T.blue}`, fontSize:12, lineHeight:1.7, color:T.dim }}>
+                                <div style={{ fontWeight:700, color:T.text, marginBottom:8, fontSize:13 }}>How we determined this</div>
+
+                                <div style={{ marginBottom:10 }}>
+                                  <span style={{ color:T.blue, fontWeight:600 }}>CA-CRI (Carbon-Aware Cloud Resilience Index)</span> is a score that balances two competing goals: keeping enough spare capacity for reliability, and not running servers you do not need. It calculates the minimum fleet size that keeps your app resilient — the <em>CA-CRI floor</em>. Any servers above that floor are candidates for decommission without compromising uptime.
+                                </div>
+
+                                <div style={{ marginBottom:10 }}>
+                                  <span style={{ color:T.blue, fontWeight:600 }}>Resilience (R = {rec.details?.r_score})</span> is a score from 0 to 1 that measures how well your system handles a server failure. R = 1.0 means users notice nothing if one server fails. R = {rec.details?.r_score} means your app retains {((rec.details?.r_score || 0) * 100).toFixed(1)}% of its capacity during a failure event — above the safety threshold for a {rec.details?.mission_critical ? 'mission-critical' : 'non-critical'} workload.
+                                </div>
+
+                                <div style={{ marginBottom:10 }}>
+                                  <span style={{ color:T.green, fontWeight:600 }}>Why {rec.details?.current_server_count - rec.details?.recommended_server_count} server{(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 's' : ''} can be retired:</span> Your peak load fits on {rec.details?.recommended_server_count} server{rec.details?.recommended_server_count !== 1 ? 's' : ''}. The CA-CRI floor confirms {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''} is the minimum safe fleet size. Since you currently run {rec.details?.current_server_count}, the {rec.details?.current_server_count - rec.details?.recommended_server_count} extra {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'are' : 'is'} redundant — removing {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'them' : 'it'} reduces carbon without risk.
+                                </div>
+
+                                {rec.details?.server_age_years !== undefined && (
+                                  <div>
+                                    <span style={{ color:T.blue, fontWeight:600 }}>Hardware age ({rec.details.server_age_years} yr, {rec.details.remaining_life_years} yr left):</span> Server lifespan is typically 4 years. With {rec.details.remaining_life_years} year{rec.details.remaining_life_years !== 1 ? 's' : ''} of usable life remaining on the hardware being retired, the embodied carbon from manufacturing that server has already been partly "spent" — only the remaining share ({Math.round((rec.details.remaining_life_years / 4) * 100)}%) counts as a saving. This value comes from the <em>Server Age</em> field under Redundancy &amp; Resilience when adding your app (default: 2 years).
+                                  </div>
+                                )}
+                              </div>
+                            )}
 
                           </div>
                         )}
@@ -1681,7 +1883,7 @@ export default function App() {
         {/* REGIONAL CARBON INTENSITY */}
         <Card title="Regional Carbon Intensity Comparison">
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={regions.sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh)}>
+            <BarChart data={[...regions].sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh)}>
               <XAxis dataKey="name" tick={{ fill:T.dim, fontSize:11 }} angle={-45} textAnchor="end" height={80}/>
               <YAxis tick={{ fill:T.dim, fontSize:11 }} label={{ value:'gCO₂eq/kWh', angle:-90, position:'insideLeft', fill:T.dim, fontSize:12 }}/>
               <Tooltip contentStyle={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, fontSize:12 }}
@@ -1689,9 +1891,23 @@ export default function App() {
                          `${v} gCO₂/kWh (${p.payload.renewable_percent}% renewable)`,
                          p.payload.location
                        ]}/>
-              <Bar dataKey="intensity_gco2_kwh" fill={T.blue} radius={[6,6,0,0]}/>
+              <Bar dataKey="intensity_gco2_kwh" radius={[6,6,0,0]}>
+                {regions.sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh).map((r, i) => (
+                  <Cell key={i} fill={r.source === 'static-fallback' ? '#facc15' : T.blue}/>
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
+          <div style={{ display:'flex', gap:16, marginTop:8, fontSize:12, color:T.dim }}>
+            <span style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <span style={{ width:12, height:12, borderRadius:3, background:T.blue, display:'inline-block' }}/>
+              Live (EIA)
+            </span>
+            <span style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <span style={{ width:12, height:12, borderRadius:3, background:'#facc15', display:'inline-block' }}/>
+              Static fallback
+            </span>
+          </div>
         </Card>
 
       </div>
@@ -1847,10 +2063,18 @@ export default function App() {
                 <div style={{ fontSize:12, color:T.dim, fontWeight:600, textTransform:'uppercase', letterSpacing:.5, marginBottom:12 }}>Functional Unit</div>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
                   <label style={{ display:'flex', flexDirection:'column', gap:4 }}>
-                    <span style={{ fontSize:12, color:T.dim }}>Type (e.g. request, view)</span>
-                    <input value={form.functional_unit_type} onChange={e => setField('functional_unit_type', e.target.value)}
-                      maxLength={60}
-                      style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 10px', color:T.text, fontSize:14, outline:'none', width:'100%' }}/>
+                    <span style={{ fontSize:12, color:T.dim }}>Type</span>
+                    <select value={form.functional_unit_type} onChange={e => setField('functional_unit_type', e.target.value)}
+                      style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 10px', color:T.text, fontSize:14, outline:'none', width:'100%', cursor:'pointer' }}>
+                      <option value="request">request</option>
+                      <option value="page-view">page-view</option>
+                      <option value="api-call">api-call</option>
+                      <option value="build">build (CI/CD)</option>
+                      <option value="streaming-hour">streaming-hour ★ Scope 3</option>
+                      <option value="transaction">transaction</option>
+                      <option value="user-session">user-session</option>
+                      <option value="inference">inference (ML)</option>
+                    </select>
                   </label>
                   <label style={{ display:'flex', flexDirection:'column', gap:4 }}>
                     <span style={{ fontSize:12, color:T.dim }}>Count per hour</span>
@@ -1858,6 +2082,22 @@ export default function App() {
                       style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 10px', color:T.text, fontSize:14, outline:'none', width:'100%' }}/>
                   </label>
                 </div>
+              </div>
+
+              {/* Expected Growth */}
+              <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                <div style={{ fontSize:12, color:T.dim, fontWeight:600, textTransform:'uppercase', letterSpacing:.5, marginBottom:4 }}>Carbon Growth Sensitivity</div>
+                <label style={{ display:'flex', flexDirection:'column', gap:4 }}>
+                  <span style={{ fontSize:12, color:T.dim }}>Expected usage growth</span>
+                  <select value={form.expected_growth} onChange={e => setField('expected_growth', e.target.value)}
+                    style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 10px', color:T.text, fontSize:14, outline:'none', width:'100%', cursor:'pointer' }}>
+                    <option value="1">1× — flat (no growth expected)</option>
+                    <option value="2">2× — moderate growth</option>
+                    <option value="5">5× — significant growth</option>
+                    <option value="10">10× — high growth (default)</option>
+                    <option value="100">100× — AI / viral scale</option>
+                  </select>
+                </label>
               </div>
 
               {/* Workload Pattern */}
@@ -1994,14 +2234,226 @@ export default function App() {
       )}
 
       {/* FOOTER */}
-      <footer style={{ padding:'14px 24px', borderTop:`1px solid ${T.border}`, display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12, marginTop:40 }}>
-        <span style={{ fontSize:13, color:T.dim }}>© {new Date().getFullYear()} FairScore by PrakCode Tech. All rights reserved.</span>
-        <a href="mailto:info@fairscore.app?subject=Feedback" style={{ fontSize:13, color:T.dim, textDecoration:'none', transition:'color .15s' }}
-          onMouseEnter={e => e.target.style.color=T.green}
-          onMouseLeave={e => e.target.style.color=T.dim}>
-          Send feedback
-        </a>
+      <footer style={{ borderTop:`1px solid ${T.border}`, marginTop:40 }}>
+        {/* Methodology strip */}
+        <div style={{ padding:'18px 24px', background:T.surf2, display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))', gap:'16px 32px' }}>
+          <div>
+            <div style={{ fontSize:11, fontWeight:600, color:T.green, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>SCI Formula</div>
+            <div style={{ fontSize:12, color:T.dim, lineHeight:1.7 }}>
+              <strong style={{ color:T.text }}>SCI = (E × I + M) / R</strong><br/>
+              E — operational energy (kWh)<br/>
+              I — grid carbon intensity (gCO₂/kWh)<br/>
+              M — embodied carbon (hardware manufacturing)<br/>
+              R — functional unit (page views, builds…)<br/>
+              <span style={{ fontSize:11 }}>GSF Software Carbon Intensity specification</span>
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize:11, fontWeight:600, color:T.green, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>CA-CRI Resilience</div>
+            <div style={{ fontSize:12, color:T.dim, lineHeight:1.7 }}>
+              Carbon-Aware Cloud Resilience Index balances<br/>
+              redundancy (failover capacity) against embodied<br/>
+              carbon cost of spare hardware.<br/>
+              Score 0–1; floor = minimum safe instance count.
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize:11, fontWeight:600, color:T.green, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Data Sources</div>
+            <div style={{ fontSize:12, color:T.dim, lineHeight:1.7 }}>
+              Grid intensity — EIA (US regions, live)<br/>
+              Embodied carbon — Boavizta database<br/>
+              CPU energy model — Teads Engineering curve<br/>
+              Live traffic — Cloudflare Analytics API<br/>
+              Live compute — DigitalOcean Metrics API<br/>
+              Language optimizer — SLE'17 + CodeBERT
+            </div>
+          </div>
+        </div>
+        {/* Copyright bar */}
+        <div style={{ padding:'12px 24px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12 }}>
+          <span style={{ fontSize:13, color:T.dim }}>© {new Date().getFullYear()} FairScore by PrakCode Tech. All rights reserved.</span>
+          <a href="mailto:info@fairscore.app?subject=Feedback" style={{ fontSize:13, color:T.dim, textDecoration:'none', transition:'color .15s' }}
+            onMouseEnter={e => e.target.style.color=T.green}
+            onMouseLeave={e => e.target.style.color=T.dim}>
+            Send feedback
+          </a>
+        </div>
       </footer>
+
+      {/* ── IN-PAGE GUIDED TOUR ───────────────────────────────────────────── */}
+      {tourActive && tourRect && (() => {
+        const PAD = 10;
+        const TW  = 300;
+        const step = TOUR_STEPS[tourStep];
+        // Compute tooltip position
+        let tx, ty;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        if (step.position === 'right') {
+          tx = tourRect.left + tourRect.width + PAD + 12;
+          ty = tourRect.top  + tourRect.height / 2 - 90;
+        } else if (step.position === 'left') {
+          tx = tourRect.left - TW - PAD - 12;
+          ty = tourRect.top  + tourRect.height / 2 - 90;
+        } else if (step.position === 'bottom') {
+          tx = tourRect.left + tourRect.width / 2 - TW / 2;
+          ty = tourRect.top  + tourRect.height + PAD + 12;
+        } else {
+          tx = tourRect.left + tourRect.width / 2 - TW / 2;
+          ty = tourRect.top  - 180 - PAD;
+        }
+        tx = Math.max(16, Math.min(tx, vw - TW - 16));
+        ty = Math.max(16, Math.min(ty, vh - 220));
+        return (<>
+          {/* Four-panel dim overlay */}
+          <div style={{ position:'fixed', inset:0, zIndex:9000, pointerEvents:'none' }}>
+            <div style={{ position:'absolute', top:0, left:0, right:0, height: Math.max(0, tourRect.top - PAD), background:'rgba(5,8,18,0.82)' }}/>
+            <div style={{ position:'absolute', left:0, right:0, top: tourRect.top + tourRect.height + PAD, bottom:0, background:'rgba(5,8,18,0.82)' }}/>
+            <div style={{ position:'absolute', top: tourRect.top - PAD, left:0, width: Math.max(0, tourRect.left - PAD), height: tourRect.height + PAD*2, background:'rgba(5,8,18,0.82)' }}/>
+            <div style={{ position:'absolute', top: tourRect.top - PAD, left: tourRect.left + tourRect.width + PAD, right:0, height: tourRect.height + PAD*2, background:'rgba(5,8,18,0.82)' }}/>
+            {/* Highlight ring */}
+            <div style={{ position:'absolute', top: tourRect.top - PAD, left: tourRect.left - PAD, width: tourRect.width + PAD*2, height: tourRect.height + PAD*2, border:`2px solid ${T.green}`, borderRadius:10, boxShadow:`0 0 0 3px ${T.green}30, 0 0 24px ${T.green}40` }}/>
+          </div>
+          {/* Click backdrop to dismiss */}
+          <div style={{ position:'fixed', inset:0, zIndex:9001 }} onClick={() => setTourActive(false)}/>
+          {/* Tooltip card */}
+          <div onClick={e => e.stopPropagation()} style={{
+            position:'fixed', left:tx, top:ty, width:TW, zIndex:9002,
+            background:T.surf, border:`1px solid ${T.border}`, borderRadius:12,
+            padding:'18px 20px', boxShadow:'0 20px 56px rgba(0,0,0,0.6)',
+          }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
+              <span style={{ fontSize:11, color:T.green, fontWeight:600 }}>{tourStep + 1} / {TOUR_STEPS.length}</span>
+              <button onClick={() => setTourActive(false)} style={{ background:'none', border:'none', color:T.dim, cursor:'pointer', padding:0, lineHeight:1 }}><X size={14}/></button>
+            </div>
+            <div style={{ fontSize:14, fontWeight:700, color:T.text, marginBottom:8 }}>{step.title}</div>
+            <div style={{ fontSize:12, color:T.dim, lineHeight:1.65, marginBottom:16 }}>{step.body}</div>
+            <div style={{ display:'flex', gap:8 }}>
+              {tourStep > 0 && (
+                <button onClick={() => setTourStep(s => s - 1)} style={{ flex:1, padding:'7px 0', borderRadius:7, border:`1px solid ${T.border}`, background:'transparent', color:T.dim, cursor:'pointer', fontSize:12 }}>
+                  <ChevronLeft size={12} style={{verticalAlign:'middle'}}/> Back
+                </button>
+              )}
+              {tourStep < TOUR_STEPS.length - 1 ? (
+                <button onClick={() => setTourStep(s => s + 1)} style={{ flex:2, padding:'7px 0', borderRadius:7, border:'none', background:T.green, color:'#fff', fontWeight:600, cursor:'pointer', fontSize:12 }}>
+                  Next <ChevronRight size={12} style={{verticalAlign:'middle'}}/>
+                </button>
+              ) : (
+                <button onClick={() => setTourActive(false)} style={{ flex:2, padding:'7px 0', borderRadius:7, border:'none', background:T.green, color:'#fff', fontWeight:600, cursor:'pointer', fontSize:12 }}>
+                  Done ✓
+                </button>
+              )}
+            </div>
+          </div>
+        </>);
+      })()}
+
+      {/* ── TUTORIAL + TURNSTILE MODAL ─────────────────────────────────────── */}
+      {tutorialOpen && (
+        <div style={{
+          position:'fixed', inset:0, zIndex:10000,
+          background:'rgba(10,12,20,0.88)', backdropFilter:'blur(6px)',
+          display:'flex', alignItems:'center', justifyContent:'center', padding:20,
+        }}>
+          <div style={{
+            background:T.surf, border:`1px solid ${T.border}`, borderRadius:20,
+            padding:'40px 44px', maxWidth:520, width:'100%',
+            boxShadow:'0 32px 80px rgba(0,0,0,0.6)',
+            display:'flex', flexDirection:'column', alignItems:'center', textAlign:'center', gap:0,
+          }}>
+
+            {tutorialStep < VERIFY_STEP ? (() => {
+              const step = TUTORIAL_STEPS[tutorialStep];
+              return (<>
+                {/* Progress dots */}
+                <div style={{ display:'flex', gap:6, marginBottom:28 }}>
+                  {TUTORIAL_STEPS.map((_, i) => (
+                    <div key={i} style={{
+                      width: i === tutorialStep ? 20 : 7, height:7, borderRadius:4,
+                      background: i === tutorialStep ? T.green : T.border,
+                      transition:'all .3s',
+                    }}/>
+                  ))}
+                  <div style={{ width:7, height:7, borderRadius:4, background:T.border }}/>
+                </div>
+
+                {/* Icon */}
+                <div style={{ marginBottom:20 }}>{step.icon}</div>
+
+                {/* Text */}
+                <div style={{ fontSize:22, fontWeight:700, color:T.text, marginBottom:14 }}>{step.title}</div>
+                <div style={{ fontSize:14, color:T.dim, lineHeight:1.7, marginBottom:32 }}>{step.body}</div>
+
+                {/* Nav */}
+                <div style={{ display:'flex', gap:12, width:'100%' }}>
+                  {tutorialStep > 0 && (
+                    <button onClick={() => setTutorialStep(s => s - 1)}
+                      style={{ flex:1, padding:'11px 0', borderRadius:9, border:`1px solid ${T.border}`, background:'transparent', color:T.dim, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:6, fontSize:14 }}>
+                      <ChevronLeft size={16}/> Back
+                    </button>
+                  )}
+                  <button onClick={() => setTutorialStep(s => s + 1)}
+                    style={{ flex:3, padding:'11px 0', borderRadius:9, border:'none', background:T.green, color:'#fff', fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:6, fontSize:14 }}>
+                    {tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Continue' : 'Next'} <ChevronRight size={16}/>
+                  </button>
+                </div>
+
+                {tutorialStep === 0 && (
+                  <button onClick={completeTutorialDev}
+                    style={{ marginTop:14, background:'none', border:'none', color:T.dim, fontSize:12, cursor:'pointer', textDecoration:'underline' }}>
+                    Skip tutorial
+                  </button>
+                )}
+              </>);
+            })() : (
+              /* Verify step */
+              <>
+                <div style={{ display:'flex', gap:6, marginBottom:28 }}>
+                  {TUTORIAL_STEPS.map((_, i) => (
+                    <div key={i} style={{ width:7, height:7, borderRadius:4, background:T.green }}/>
+                  ))}
+                  <div style={{ width:20, height:7, borderRadius:4, background:T.green, transition:'all .3s' }}/>
+                </div>
+
+                <Shield size={48} style={{ color:T.blue, marginBottom:20 }}/>
+                <div style={{ fontSize:22, fontWeight:700, color:T.text, marginBottom:14 }}>One Quick Check</div>
+                <div style={{ fontSize:14, color:T.dim, lineHeight:1.7, marginBottom:28 }}>
+                  Please verify you're human to access the platform. This keeps our live data APIs healthy for everyone.
+                </div>
+
+                {turnstileEnabled ? (
+                  <>
+                    <div ref={turnstileRef} style={{ marginBottom:16 }}/>
+                    {turnstileVerifying && (
+                      <div style={{ color:T.dim, fontSize:13, marginBottom:8 }}>Verifying…</div>
+                    )}
+                    {turnstileError && (
+                      <div style={{ color:T.red, fontSize:13, marginBottom:8 }}>{turnstileError}</div>
+                    )}
+                  </>
+                ) : (
+                  /* Dev mode — no Turnstile keys configured */
+                  <>
+                    <div style={{ marginBottom:16, padding:'10px 16px', background:T.amber+'22', border:`1px solid ${T.amber}44`, borderRadius:8, fontSize:12, color:T.amber }}>
+                      Dev mode — Turnstile not configured. Set <code>CLOUDFLARE_TURNSTILE_SITE_KEY</code> and <code>CLOUDFLARE_TURNSTILE_SECRET</code> to enable.
+                    </div>
+                    <button onClick={completeTutorialDev}
+                      style={{ width:'100%', padding:'11px 0', borderRadius:9, border:'none', background:T.green, color:'#fff', fontWeight:700, cursor:'pointer', fontSize:14 }}>
+                      Enter FairScore
+                    </button>
+                  </>
+                )}
+
+                {tutorialStep > 0 && (
+                  <button onClick={() => setTutorialStep(s => s - 1)}
+                    style={{ marginTop:14, background:'none', border:'none', color:T.dim, fontSize:12, cursor:'pointer', display:'flex', alignItems:'center', gap:4 }}>
+                    <ChevronLeft size={12}/> Back to tutorial
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

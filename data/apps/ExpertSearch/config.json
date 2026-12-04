@@ -37,5 +37,11 @@
     "min_availability_percent": 99.99,
     "compliance": ["GDPR", "CCPA"],
     "data_residency": ["US", "EU", "APAC"]
+  },
+  "baseline": {
+    "sci": 0.00183485,
+    "carbon_gco2e": 7798.1391,
+    "functional_unit_count": 354167.0,
+    "timestamp": "2026-12-03"
   }
 }

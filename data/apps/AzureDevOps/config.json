@@ -41,6 +41,12 @@
     "min_availability_percent": 99.0,
     "compliance": ["SOC2"],
     "data_residency": ["US - must remain on-prem"]
+  },
+  "baseline": {
+    "sci": 1.60626129,
+    "carbon_gco2e": 141.351,
+    "functional_unit_count": 8.0,
+    "timestamp": "2026-12-03"
   }
 }
 

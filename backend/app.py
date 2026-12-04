@@ -34,6 +34,7 @@ from providers import (
     Providers, build_providers,
     ADOProvider, GA4Provider,
     CloudflareFunctionalUnitProvider, DigitalOceanMetricsProvider,
+    YouTubeProvider,
 )
 from providers.boavizta import get_embodied_carbon_gco2e
 import providers.pricing as _pricing
@@ -114,7 +115,12 @@ CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 # ── DigitalOcean Monitoring ───────────────────────────────────────────────────
 # DO_API_TOKEN: personal access token with read scope
 # Droplet ID per app goes in the app's config.json as do_droplet_id (not a secret)
-DO_API_TOKEN = os.getenv("DO_API_TOKEN", "")
+DO_API_TOKEN    = os.getenv("DO_API_TOKEN",    "")
+YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "")
+
+# ── Cloudflare Turnstile (bot protection) ─────────────────────────────────────
+CLOUDFLARE_TURNSTILE_SITE_KEY = os.getenv("CLOUDFLARE_TURNSTILE_SITE_KEY", "")
+CLOUDFLARE_TURNSTILE_SECRET   = os.getenv("CLOUDFLARE_TURNSTILE_SECRET", "")
 
 # ── Live cloud pricing ────────────────────────────────────────────────────────
 # GCP_BILLING_API_KEY: read-only key for Cloud Billing API (free, no expiry)
@@ -207,6 +213,7 @@ def _get_providers() -> Providers:
             app_namespace   = APP_NAMESPACE,
             cf_api_token    = CF_API_TOKEN,
             do_api_token    = DO_API_TOKEN,
+            youtube_api_key = YOUTUBE_API_KEY,
             apps_configs    = apps_configs,
             eia_api_key     = EIA_API_KEY,
             em_token        = EM_TOKEN,
@@ -429,6 +436,97 @@ def _fetch_ado_details() -> dict | None:
     return None
 
 
+def _fetch_youtube_hours_per_hour(app_name: str) -> float | None:
+    p = _get_providers()
+    config = (_apps_cache.get(app_name) or {}).get("config", {})
+    for fu in p.functional_units:
+        if isinstance(fu, YouTubeProvider):
+            return fu.get_units_per_hour(app_name, config)
+    return None
+
+
+# ── Scope 3 downstream (streaming apps) ──────────────────────────────────────
+
+# Simplified country → Electricity Maps zone for the most common viewer countries.
+# Full-precision lookup would use EM's zone-by-coordinates endpoint.
+_COUNTRY_EM_ZONE: dict[str, str] = {
+    "US": "US-MISO", "GB": "GB", "DE": "DE", "FR": "FR", "ES": "ES",
+    "IT": "IT", "NL": "NL", "BE": "BE", "PL": "PL", "SE": "SE",
+    "NO": "NO", "DK": "DK", "FI": "FI", "AT": "AT", "CH": "CH",
+    "PT": "PT", "IE": "IE", "GR": "GR", "CZ": "CZ", "HU": "HU",
+    "RO": "RO", "SK": "SK", "BG": "BG", "HR": "HR", "SI": "SI",
+    "CA": "CA-ON", "AU": "AU-NSW", "NZ": "NZ", "JP": "JP-TK",
+    "KR": "KR", "SG": "SG", "IN": "IN-SO", "CN": "CN",
+    "BR": "BR-CS", "MX": "MX-CE", "ZA": "ZA", "NG": "NG",
+    "EG": "EG", "IL": "IL", "SA": "SA",
+}
+
+# kWh consumed per streaming-hour by user device + home network (Scope 3 downstream).
+# Source: IEA "Energy Efficiency of Streaming" 2023; excludes CDN/server (already in SCI).
+_SCOPE3_KWH_PER_STREAMING_HOUR = 0.06
+
+
+def _geolocate_ip(ip: str) -> dict | None:
+    """
+    Returns {country_code, lat, lon} from ip-api.com (free, no key, 45 req/min).
+    Returns None for private/loopback IPs or on failure.
+    """
+    import ipaddress
+    try:
+        addr = ipaddress.ip_address(ip)
+        if addr.is_private or addr.is_loopback:
+            return None
+    except ValueError:
+        return None
+    try:
+        r = requests.get(
+            f"http://ip-api.com/json/{ip}",
+            params={"fields": "status,countryCode,lat,lon"},
+            timeout=3,
+        )
+        data = r.json()
+        if data.get("status") != "success":
+            return None
+        return {"country_code": data["countryCode"], "lat": data["lat"], "lon": data["lon"]}
+    except Exception:
+        return None
+
+
+def _calc_scope3_downstream(app_config: dict, fu_count: float, client_ip: str) -> dict | None:
+    """
+    Estimate Scope 3 downstream carbon for streaming-hour apps.
+    Uses the client IP to find the viewer's grid zone.
+    Returns a dict with scope3 fields, or None if app is not a streaming app.
+    """
+    if app_config.get("functional_unit", {}).get("type") != "streaming-hour":
+        return None
+
+    geo = _geolocate_ip(client_ip) if client_ip else None
+    country_code = geo["country_code"] if geo else "US"
+    em_zone = _COUNTRY_EM_ZONE.get(country_code, country_code)
+
+    # Use cached/static grid intensity — no live API call for scope3
+    p = _get_providers()
+    region_data = next((r for r in _regions_cache if r.get("name") == em_zone), {})
+    fallback_gco2 = region_data.get("fallback_intensity_gco2_kwh", 350.0)
+    user_grid = p.grid.get_intensity_cached(
+        em_zone=em_zone,
+        watttime_region=None,
+        fallback_gco2=fallback_gco2,
+    )
+
+    total_kwh = fu_count * _SCOPE3_KWH_PER_STREAMING_HOUR
+    scope3_gco2e = total_kwh * user_grid["intensity_gco2_kwh"] / 1000  # g → kg
+
+    return {
+        "scope3_downstream_gco2e":    round(scope3_gco2e, 4),
+        "scope3_user_country":         country_code,
+        "scope3_user_em_zone":         em_zone,
+        "scope3_user_grid_gco2_kwh":   user_grid["intensity_gco2_kwh"],
+        "scope3_kwh_per_streaming_hour": _SCOPE3_KWH_PER_STREAMING_HOUR,
+        "scope3_total_kwh":            round(total_kwh, 4),
+    }
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  SCI CALCULATION
@@ -476,11 +574,16 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     avg_mem    = live["memory_utilization_percent"] if live else config["average_usage"]["memory_utilization_percent"]
     _net_gbps  = live["network_egress_gbps"]        if live else config["average_usage"].get("network_egress_gbps", 0)
     avg_net_gb = _net_gbps * duration_hours * 3600
-    
-    # ── server specs ──────────────────────────────────────────────────────────
-    vcpus_alloc = server["specifications"]["vcpus"]
+
+    # Live server count override (e.g. from DO droplet API, Kubernetes replicas)
+    if live and live.get("server_count") is not None:
+        server_count = live["server_count"]
+        replicas_source = live["source"]
+
+    # ── server specs — live overrides static when provider supplies them ───────
+    vcpus_alloc = live.get("vcpus",     server["specifications"]["vcpus"])     if live else server["specifications"]["vcpus"]
+    mem_gb      = live.get("memory_gb", server["specifications"]["memory_gb"]) if live else server["specifications"]["memory_gb"]
     vcpus_total = server["specifications"]["vcpus_total"]
-    mem_gb = server["specifications"]["memory_gb"]
     tdp = server["specifications"]["cpu_tdp_watts"]
     pue = server["pue"]["value"]
     
@@ -545,9 +648,10 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     
     # 15. SCI — use live functional unit count when available
     #     Priority: ADO → Cloudflare → GA4 → config-estimate
-    ga_views_per_hour = _fetch_ga_views_per_hour(app_name) if use_live_metrics else None
-    cf_views_per_hour = _fetch_cf_views_per_hour(app_name) if use_live_metrics else None
-    ado_runs_per_hour = (
+    ga_views_per_hour      = _fetch_ga_views_per_hour(app_name) if use_live_metrics else None
+    cf_views_per_hour      = _fetch_cf_views_per_hour(app_name) if use_live_metrics else None
+    youtube_hours_per_hour = _fetch_youtube_hours_per_hour(app_name) if use_live_metrics else None
+    ado_runs_per_hour      = (
         _fetch_ado_runs_per_hour()
         if use_live_metrics and app_name == "AzureDevOps"
         else None
@@ -559,6 +663,9 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     elif cf_views_per_hour is not None:
         fu_count = cf_views_per_hour * duration_hours
         fu_source = "cloudflare-live"
+    elif youtube_hours_per_hour is not None:
+        fu_count = youtube_hours_per_hour * duration_hours
+        fu_source = "youtube-data-api"
     elif ga_views_per_hour is not None:
         fu_count = ga_views_per_hour * duration_hours
         fu_source = "google-analytics-live"
@@ -601,6 +708,7 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
         "cpu_utilization_percent": avg_cpu,
         "memory_utilization_percent": avg_mem,
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "baseline": config.get("baseline"),
     }
 
 
@@ -699,6 +807,66 @@ def _synthetic_hourly_cpu(
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+#  COMPLIANCE — region zone map + rules
+# ══════════════════════════════════════════════════════════════════════════════
+
+_REGION_ZONES: dict[str, str] = {
+    # United States
+    "us-east-1":"us","us-east-2":"us","us-west-1":"us","us-west-2":"us",
+    "eastus":"us","eastus2":"us","westus":"us","westus2":"us","westus3":"us",
+    "southcentralus":"us","northcentralus":"us",
+    "us-central1":"us","us-east1":"us","us-east4":"us",
+    "us-west1":"us","us-west2":"us","us-west3":"us",
+    "do-nyc1":"us","do-nyc3":"us","do-sfo3":"us",
+    "on-premises-datacenter":"us","CAISO_NORTH":"us",
+    # EU / EEA (incl. Switzerland, Norway)
+    "eu-west-1":"eu","eu-west-3":"eu","eu-central-1":"eu","eu-central-2":"eu",
+    "eu-north-1":"eu","eu-south-1":"eu",
+    "northeurope":"eu","westeurope":"eu","francecentral":"eu",
+    "germanywestcentral":"eu","swedencentral":"eu","switzerlandnorth":"eu","norwayeast":"eu",
+    "europe-west1":"eu","europe-west3":"eu","europe-west4":"eu",
+    "europe-west6":"eu","europe-north1":"eu","europe-southwest1":"eu",
+    "do-ams3":"eu","do-fra1":"eu",
+    # United Kingdom
+    "eu-west-2":"uk","uksouth":"uk","ukwest":"uk","europe-west2":"uk","do-lon1":"uk",
+    # Canada
+    "ca-central-1":"ca","ca-west-1":"ca","canadacentral":"ca","canadaeast":"ca",
+    "northamerica-northeast1":"ca","northamerica-northeast2":"ca","do-tor1":"ca",
+    # Asia-Pacific
+    "ap-northeast-1":"ap","ap-northeast-2":"ap","ap-northeast-3":"ap",
+    "ap-south-1":"ap","ap-south-2":"ap",
+    "ap-southeast-1":"ap","ap-southeast-2":"ap","ap-southeast-3":"ap","ap-east-1":"ap",
+    "japaneast":"ap","japanwest":"ap","koreacentral":"ap",
+    "centralindia":"ap","southindia":"ap","australiaeast":"ap","australiasoutheast":"ap",
+    "asia-northeast1":"ap","asia-northeast2":"ap","asia-northeast3":"ap",
+    "asia-south1":"ap","asia-south2":"ap",
+    "asia-southeast1":"ap","asia-southeast2":"ap",
+    "asia-east1":"ap","asia-east2":"ap",
+    "australia-southeast1":"ap","australia-southeast2":"ap",
+    "do-blr1":"ap","do-sgp1":"ap","do-syd1":"ap",
+    # South America
+    "sa-east-1":"sa","brazilsouth":"sa","southamerica-east1":"sa","southamerica-west1":"sa",
+    # Middle East
+    "me-south-1":"me","me-central-1":"me","uaenorth":"me","me-west1":"me",
+    # Africa
+    "af-south-1":"af","southafricanorth":"af","africa-south1":"af",
+    # Israel
+    "il-central-1":"il",
+}
+
+# zones that satisfy each compliance requirement
+COMPLIANCE_ZONE_RULES: dict[str, set[str]] = {
+    "gdpr-eu":           {"eu", "uk"},
+    "data-residency-eu": {"eu", "uk"},
+    "data-residency-us": {"us"},
+    "data-residency-uk": {"uk"},
+    "data-residency-ca": {"ca"},
+    "hipaa":             {"us"},
+    "pci-dss":           {"us", "eu", "uk", "ca", "ap", "sa", "me", "af", "il"},
+}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 #  OPTIMIZATION ENGINE
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -717,6 +885,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
     current_server = current_sci.get("server_type", "")
     current_carbon = current_sci["carbon_gco2e"]
     current_cost   = current_sci.get("cost_usd")
+    app_compliance = (_apps_cache.get(app_name) or {}).get("config", {}).get("compliance", [])
 
     # ────────────────────────────────────────────────────────────────────────
     #  1. REGION RELOCATION
@@ -780,6 +949,12 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 "cost_delta_direction": "cheaper" if monthly_delta < 0 else ("same" if monthly_delta == 0 else "more_expensive"),
             }
 
+        dest_zone = _REGION_ZONES.get(region["name"])
+        compliance_warnings = [
+            req for req in app_compliance
+            if dest_zone not in COMPLIANCE_ZONE_RULES.get(req, set())
+        ]
+
         recommendations.append({
             "type": "region_relocation",
             "priority": "high" if carbon_reduction_pct > 20 else "medium",
@@ -791,6 +966,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
             "new_grid_intensity": new_intensity,
             "renewable_percent": region["renewable_percent"],
             "notes": region.get("notes", ""),
+            "compliance_warnings": compliance_warnings,
             **cost_delta,
         })
     
@@ -1307,6 +1483,46 @@ def health():
     return jsonify({"status": "ok", "ts": datetime.now(timezone.utc).isoformat()})
 
 
+@app.route("/api/config")
+def get_public_config():
+    """Return public client-side config (safe to expose — no secrets)."""
+    return jsonify({
+        "turnstile_site_key": CLOUDFLARE_TURNSTILE_SITE_KEY,
+        "turnstile_enabled":  bool(CLOUDFLARE_TURNSTILE_SITE_KEY and CLOUDFLARE_TURNSTILE_SECRET),
+    })
+
+
+@app.route("/api/verify-human", methods=["POST"])
+@limiter.limit("30 per minute")
+def verify_human():
+    """Verify a Cloudflare Turnstile token. Returns {success: true} on pass."""
+    if not CLOUDFLARE_TURNSTILE_SECRET:
+        # Dev / local mode — no keys configured, skip verification
+        return jsonify({"success": True, "dev_mode": True})
+
+    body  = request.get_json(force=True) or {}
+    token = str(body.get("token", "")).strip()
+    if not token:
+        return jsonify({"success": False, "error": "Missing token"}), 400
+
+    try:
+        resp = requests.post(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data={
+                "secret":   CLOUDFLARE_TURNSTILE_SECRET,
+                "response": token,
+                "remoteip": request.headers.get("X-Forwarded-For", request.remote_addr),
+            },
+            timeout=5,
+        )
+        result = resp.json()
+        if result.get("success"):
+            return jsonify({"success": True})
+        return jsonify({"success": False, "errors": result.get("error-codes", [])}), 400
+    except Exception as exc:
+        return jsonify({"success": False, "error": str(exc)}), 500
+
+
 @app.route("/api/debug")
 def debug():
     """Debug endpoint to check data loading status."""
@@ -1367,10 +1583,20 @@ def list_regions():
 
 @app.route("/api/sci/<app_name>")
 def get_sci(app_name: str):
-    """Calculate SCI for a single app. Add ?live=true to use real-time Mirantis metrics."""
+    """Calculate SCI for a single app. Add ?live=true to use real-time metrics."""
     try:
         use_live = request.args.get("live", "false").lower() == "true"
-        result = calculate_sci_for_app(app_name, use_live_metrics=use_live)
+        result = calculate_sci_for_app(app_name, use_live_metrics=use_live, grid_source=GRID_PROVIDER)
+
+        # Scope 3 downstream — only for streaming-hour apps (e.g. ExpertVideos)
+        app_config = (_apps_cache.get(app_name) or {}).get("config", {})
+        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        if client_ip and "," in client_ip:
+            client_ip = client_ip.split(",")[0].strip()
+        scope3 = _calc_scope3_downstream(app_config, result.get("functional_unit_count", 0), client_ip)
+        if scope3:
+            result.update(scope3)
+
         return jsonify(result)
     except Exception as e:
         traceback.print_exc()
@@ -1447,9 +1673,13 @@ def get_all_sci():
     try:
         use_live = request.args.get("live", "false").lower() == "true"
         results = []
-        for app_name in _apps_cache.keys():
-            sci_data = calculate_sci_for_app(app_name, use_live_metrics=use_live)
-            results.append(sci_data)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = {
+                pool.submit(calculate_sci_for_app, name, use_live, GRID_PROVIDER): name
+                for name in _apps_cache.keys()
+            }
+            for fut in as_completed(futures):
+                results.append(fut.result())
         
         # sort by SCI score
         results.sort(key=lambda x: x["sci"])
@@ -1464,7 +1694,7 @@ def get_all_sci():
 def get_recommendations(app_name: str):
     """Get optimization recommendations for an app."""
     try:
-        current_sci = calculate_sci_for_app(app_name)
+        current_sci = calculate_sci_for_app(app_name, grid_source=GRID_PROVIDER)
         recs = generate_optimization_recommendations(app_name, current_sci)
         return jsonify({
             "app_name": app_name,
@@ -1645,6 +1875,15 @@ def custom_sci():
             "timestamp":                   datetime.now(timezone.utc).isoformat(),
         }
         sci_result.update({"workload_pattern": workload_pattern_custom, **cacri_params})
+
+        # Scope 3 downstream — applies to custom apps too if functional unit is streaming-hour
+        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        if client_ip and "," in client_ip:
+            client_ip = client_ip.split(",")[0].strip()
+        scope3 = _calc_scope3_downstream({"functional_unit": {"type": fu_type}}, fu_count, client_ip)
+        if scope3:
+            sci_result.update(scope3)
+
         recs = generate_optimization_recommendations(app_name, sci_result)
         return jsonify({**sci_result, "recommendations": recs})
 
@@ -1689,12 +1928,20 @@ def get_ado_details():
     """
     try:
         if not ADO_ORG_LIST or not ADO_PAT:
-            return jsonify({
-                "ok": False,
-                "reason": "credentials_missing",
-                "message": "ADO_ORGS and ADO_PAT are not set in the container environment. "
-                           "Check that .env is present next to docker-compose.yml and rebuild the container.",
-            })
+            mock_path = APPS_DIR / "AzureDevOps" / "mock-ado.json"
+            with open(mock_path) as f:
+                details = json.load(f)
+            try:
+                sci = calculate_sci_for_app("AzureDevOps", grid_source=GRID_PROVIDER)
+                agent_count = sci.get("server_count", 1)
+                details["carbon_per_agent_gco2e"] = round(sci["carbon_gco2e"] / max(agent_count, 1), 4)
+                details["total_carbon_gco2e"] = sci["carbon_gco2e"]
+                details["grid_intensity_gco2_kwh"] = sci["grid_intensity_gco2_kwh"]
+            except Exception:
+                pass
+            details["ok"] = True
+            details["source"] = "mock"
+            return jsonify(details)
 
         # If the background pre-warm hasn't finished yet, return immediately
         # so nginx doesn't time out. The frontend will retry.

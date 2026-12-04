@@ -36,12 +36,17 @@ class MetricsResult(TypedDict):
     """
     Guaranteed fields every MetricsProvider implementation must return
     (when it returns a result rather than None).
+    Optional live server spec fields override static config when present.
     """
     cpu_utilization_percent:    float   # 0 – 100
     memory_utilization_percent: float   # 0 – 100
     network_egress_gbps:        float
     source:                     str     # e.g. "prometheus-live" | "static-config"
     timestamp:                  str     # ISO-8601
+    # Live server specs — set by providers that can fetch real infrastructure data
+    vcpus:        NotRequired[int]    # actual vCPU count from cloud API
+    memory_gb:    NotRequired[float]  # actual RAM in GB from cloud API
+    server_count: NotRequired[int]    # actual instance count from cloud API
 
 
 # ── Abstract Base Classes (interfaces) ───────────────────────────────────────

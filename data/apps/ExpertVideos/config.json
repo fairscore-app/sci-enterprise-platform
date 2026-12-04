@@ -2,18 +2,18 @@
   "app_name": "ExpertVideos",
   "description": "Video streaming platform with live and on-demand content",
   "server_config": {
-    "server_type": "azure-d4s-v3",
-    "count": 24,
-    "region": "eastus",
-    "notes": "Premium SSD for fast video chunk delivery, moderate compute needs"
+    "server_type": "gcp-n2-standard-4",
+    "count": 2,
+    "region": "us-central1",
+    "notes": "GCP infrastructure (YouTube ecosystem); 2 origin nodes behind CDN"
   },
   "average_usage": {
-    "cpu_utilization_percent": 42,
-    "memory_utilization_percent": 72,
-    "storage_io_ops_per_sec": 4500,
-    "network_ingress_gbps": 0.5,
-    "network_egress_gbps": 18.5,
-    "notes": "Extremely high egress bandwidth for video streaming"
+    "cpu_utilization_percent": 35,
+    "memory_utilization_percent": 55,
+    "storage_io_ops_per_sec": 800,
+    "network_ingress_gbps": 0.02,
+    "network_egress_gbps": 0.3,
+    "notes": "CDN handles end-user delivery; origin serves CDN edge nodes"
   },
   "workload_pattern": {
     "type": "bandwidth-heavy",
@@ -21,14 +21,16 @@
     "weekend_multiplier": 2.2,
     "seasonal_peaks": ["Super Bowl", "Holidays", "Summer vacation"]
   },
+  "youtube_channel_id": "UCRdcjB3HTyMxkP_imONR2Aw",
+  "youtube_avg_watch_duration_hours": 0.25,
   "functional_unit": {
     "type": "streaming-hour",
     "description": "one hour of video delivered to viewer",
-    "average_per_day": 4200000,
-    "average_per_hour": 175000
+    "average_per_day": 8200,
+    "average_per_hour": 342
   },
   "business_metrics": {
-    "daily_active_users": 1850000,
+    "daily_active_users": 3600,
     "average_watch_time_hours": 2.27,
     "average_bitrate_mbps": 4.2
   },
@@ -38,5 +40,11 @@
     "compliance": ["COPPA", "GDPR"],
     "data_residency": ["US", "EU"],
     "cdn_required": true
+  },
+  "baseline": {
+    "sci": 1.12349306,
+    "carbon_gco2e": 768.4693,
+    "functional_unit_count": 342.0,
+    "timestamp": "2026-12-03"
   }
 }

@@ -197,20 +197,39 @@ class DigitalOceanMetricsProvider(MetricsProvider):
             if cpu is None:
                 return None
 
-            # Memory requires the DO monitoring agent; use static config value
-            static_mem = float(
-                config.get("average_usage", {}).get("memory_utilization_percent", 55)
+            # Fetch actual droplet specs — vCPUs, RAM, count
+            specs = self._fetch_droplet_specs(str(droplet_id), headers)
+
+            # Live outbound bandwidth (Mbps → Gbps); no agent needed
+            bw_mbps = self._fetch_bandwidth(str(droplet_id), start, end, headers)
+            net_egress_gbps = round(bw_mbps / 1000, 8) if bw_mbps is not None else float(
+                config.get("average_usage", {}).get("network_egress_gbps", 0)
             )
+
+            # Live memory — requires monitoring agent (confirmed installed)
+            mem = self._fetch_memory(str(droplet_id), start, end, headers)
+            if mem is None:
+                mem = float(config.get("average_usage", {}).get("memory_utilization_percent", 55))
 
             result: MetricsResult = {
                 "cpu_utilization_percent":    round(cpu, 1),
-                "memory_utilization_percent": static_mem,
-                "network_egress_gbps":        0.0,
+                "memory_utilization_percent": round(mem, 1),
+                "network_egress_gbps":        net_egress_gbps,
                 "source":                     self.source_label,
                 "timestamp":                  now.isoformat(),
             }
+            if specs:
+                result["vcpus"]        = specs["vcpus"]
+                result["memory_gb"]    = specs["memory_gb"]
+                result["server_count"] = specs["server_count"]
+
             self._cache[app_name] = (result, time.time())
-            print(f"[digitalocean] {app_name}: cpu={cpu:.1f}%", flush=True)
+            bw_str = f"{bw_mbps:.4f}" if bw_mbps is not None else "static"
+            print(
+                f"[digitalocean] {app_name}: cpu={cpu:.1f}%, mem={mem:.1f}%, net={bw_str}Mbps"
+                + (f", {specs['vcpus']}vCPU/{specs['memory_gb']}GB×{specs['server_count']}" if specs else ""),
+                flush=True,
+            )
             return result
 
         except Exception as exc:
@@ -283,6 +302,118 @@ class DigitalOceanMetricsProvider(MetricsProvider):
             return None
 
         return max(0.0, min(100.0, (1.0 - idle_delta / total_delta) * 100.0))
+
+    def _fetch_droplet_specs(
+        self, droplet_id: str, headers: dict
+    ) -> dict | None:
+        """
+        Fetch actual vCPUs, RAM, and droplet count from the DO API.
+        Returns None on failure so the caller falls back to static config.
+        """
+        try:
+            r = http.get(
+                f"{self._DO_API_BASE}/droplets/{droplet_id}",
+                headers=headers,
+                timeout=8,
+            )
+            r.raise_for_status()
+            d = r.json().get("droplet", {})
+            return {
+                "vcpus":        d.get("vcpus", 1),
+                "memory_gb":    round(d.get("memory", 1024) / 1024, 1),
+                "server_count": 1,  # single droplet; extend if using DO Load Balancer API
+            }
+        except Exception as exc:
+            print(f"[digitalocean] droplet specs fetch failed: {exc}", flush=True)
+            return None
+
+    def _fetch_bandwidth(
+        self, droplet_id: str, start: int, end: int, headers: dict
+    ) -> float | None:
+        """
+        Returns average outbound bandwidth in Mbps using the DO Monitoring API.
+        No agent needed — hypervisor-level network metrics.
+        Returns None on failure so the caller falls back to static config.
+        """
+        try:
+            resp = http.get(
+                f"{self._DO_API_BASE}/monitoring/metrics/droplet/bandwidth",
+                params={
+                    "host_id":   droplet_id,
+                    "interface": "public",
+                    "direction": "outbound",
+                    "start":     str(start),
+                    "end":       str(end),
+                },
+                headers=headers,
+                timeout=10,
+            )
+            resp.raise_for_status()
+            results = resp.json().get("data", {}).get("result", [])
+            if not results:
+                return None
+
+            # Average all data points across the window
+            all_values: list[float] = []
+            for series in results:
+                for v in series.get("values", []):
+                    try:
+                        if v[1] not in ("NaN", "Inf", "-Inf"):
+                            all_values.append(float(v[1]))
+                    except (ValueError, IndexError):
+                        pass
+
+            if not all_values:
+                return None
+
+            avg_bps = sum(all_values) / len(all_values)
+            avg_mbps = avg_bps / 1_000_000  # bytes/s → Mbps
+            return avg_mbps
+
+        except Exception as exc:
+            print(f"[digitalocean] bandwidth fetch failed: {exc}", flush=True)
+            return None
+
+    def _fetch_memory(
+        self, droplet_id: str, start: int, end: int, headers: dict
+    ) -> float | None:
+        """
+        Returns average memory utilization % using the DO Monitoring API.
+        DO doesn't expose a pre-calculated utilization endpoint; we derive it
+        from memory_total and memory_available (bytes).
+        Requires the monitoring agent to be installed on the droplet.
+        Returns None on failure so the caller falls back to static config.
+        """
+        try:
+            params = {"host_id": droplet_id, "start": str(start), "end": str(end)}
+
+            def _avg_series(metric: str) -> float | None:
+                r = http.get(
+                    f"{self._DO_API_BASE}/monitoring/metrics/droplet/{metric}",
+                    params=params, headers=headers, timeout=10,
+                )
+                r.raise_for_status()
+                vals: list[float] = []
+                for series in r.json().get("data", {}).get("result", []):
+                    for v in series.get("values", []):
+                        try:
+                            if v[1] not in ("NaN", "Inf", "-Inf"):
+                                vals.append(float(v[1]))
+                        except (ValueError, IndexError):
+                            pass
+                return sum(vals) / len(vals) if vals else None
+
+            total_bytes = _avg_series("memory_total")
+            avail_bytes = _avg_series("memory_available")
+
+            if total_bytes is None or avail_bytes is None or total_bytes == 0:
+                return None
+
+            return max(0.0, min(100.0, (1.0 - avail_bytes / total_bytes) * 100.0))
+
+        except Exception as exc:
+            print(f"[digitalocean] memory fetch failed: {exc}", flush=True)
+            return None
 
 
 # ══════════════════════════════════════════════════════════════════════════════

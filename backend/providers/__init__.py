@@ -30,6 +30,7 @@ from .base import (
     ReplicaProvider,
 )
 from .functional_units import ADOProvider, ConfigEstimateProvider, GA4Provider
+from .youtube import YouTubeProvider
 from .grid import ElectricityMapsProvider, EIAGridIntensityProvider, StaticFallbackProvider, WattTimeProvider
 from .metrics import NullMetricsProvider, PrometheusProvider
 from .replicas import KubernetesProvider, NullReplicaProvider
@@ -60,6 +61,7 @@ __all__ = [
     "ADOProvider",
     "ConfigEstimateProvider",
     "CloudflareFunctionalUnitProvider",
+    "YouTubeProvider",
     # Replicas
     "KubernetesProvider",
     "NullReplicaProvider",
@@ -114,6 +116,8 @@ def build_providers(
     cf_api_token:     str | None = None,
     # DigitalOcean
     do_api_token:     str | None = None,
+    # YouTube
+    youtube_api_key:  str | None = None,
     apps_configs:     dict[str, dict] | None = None,
     # EIA
     eia_api_key:      str | None = None,
@@ -137,6 +141,7 @@ def build_providers(
     cf_api_token    = cf_api_token    or os.getenv("CF_API_TOKEN",      "")
     do_api_token    = do_api_token    or os.getenv("DO_API_TOKEN",      "")
     eia_api_key     = eia_api_key     or os.getenv("EIA_API_KEY",       "")
+    youtube_api_key = youtube_api_key or os.getenv("YOUTUBE_API_KEY",   "")
 
     if ado_org_list is None:
         raw = os.getenv("ADO_ORGS", "")
@@ -179,6 +184,8 @@ def build_providers(
         fu_list.append(ADOProvider(pat=ado_pat, org_list=ado_org_list, projects=ado_projects))
     if cf_api_token:
         fu_list.append(CloudflareFunctionalUnitProvider(api_token=cf_api_token))
+    if youtube_api_key:
+        fu_list.append(YouTubeProvider(api_key=youtube_api_key))
     if ga4_property_id:
         fu_list.append(GA4Provider(property_id=ga4_property_id))
     fu_list.append(ConfigEstimateProvider())   # always last — never returns None
