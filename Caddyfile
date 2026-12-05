@@ -1,0 +1,19 @@
+fairscore.app {
+    header {
+        X-Frame-Options         "SAMEORIGIN"
+        X-Content-Type-Options  "nosniff"
+        Referrer-Policy         "strict-origin-when-cross-origin"
+        Permissions-Policy      "geolocation=(), microphone=(), camera=()"
+        -Server
+    }
+
+    reverse_proxy /api/* backend:5000 {
+        header_up X-Real-IP       {remote_host}
+        header_up X-Forwarded-For {remote_host}
+    }
+
+    reverse_proxy * frontend:80 {
+        header_up X-Real-IP       {remote_host}
+        header_up X-Forwarded-For {remote_host}
+    }
+}

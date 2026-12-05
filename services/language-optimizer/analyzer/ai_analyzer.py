@@ -192,7 +192,7 @@ class AIAnalyzer:
         else:
             log.info("[Analyzer] Tier 2 local classifier: NOT AVAILABLE")
 
-    def analyze(self, code: str, source_language: str = None) -> ProgramAnalysis:
+    def analyze(self, code: str, source_language: str = None, filename: str = "") -> ProgramAnalysis:
         """
         V1 hybrid pipeline:
         1. Rule engine handles known SLE'17 patterns instantly (no API call)
@@ -200,7 +200,7 @@ class AIAnalyzer:
         """
         # ── Step 1: Detect language if not provided ───────────────────────────
         if not source_language:
-            source_language = self._detect_language_fast(code)
+            source_language = self._detect_language_fast(code, filename)
 
         # ── Step 2: Run rule engine (Tier 1) ─────────────────────────────────
         rule_result = self.rule_engine.analyze(code, source_language)
@@ -255,30 +255,12 @@ class AIAnalyzer:
             log.info(f"[Tier 3 - Claude] All functions handled by Tier 1/2 — "
                      f"Claude used for code generation only")
 
-        # ── Step 3: AI provider for full analysis (enriches rule matches + handles unknowns) ──
-        if not self.provider.available:
-            log.info(f"[Tier 3 - {self.provider.name}] SKIPPED — no credentials configured")
-            return self._build_no_key_analysis(
-                code, source_language, rule_result, local_matches, still_unmatched
-            )
-
-        hint = ""
-        if rule_result.matched:
-            hint += "\n\nRULE ENGINE PRE-ANALYSIS (high confidence, do not override unless clearly wrong):\n"
-            for m in rule_result.matched:
-                hint += (f"- {m.function_name}(): pattern={m.pattern_name}, "
-                         f"target={m.target_lang}, confidence={m.confidence:.0%}, "
-                         f"saving={m.energy_saving}%\n")
-
-        if local_matches:
-            hint += "\n\nLOCAL MODEL PRE-ANALYSIS (CodeBERT classifier, do not override unless clearly wrong):\n"
-            for fn_name, lc in local_matches.items():
-                hint += (f"- {fn_name}(): category={lc.category}, "
-                         f"target={lc.target_language}, confidence={lc.confidence:.0%}, "
-                         f"saving={lc.energy_saving}%\n")
-
-        prompt = DETECT_AND_ANALYZE_PROMPT.replace("{code}", code) + hint
-        raw_response = self.provider.complete(prompt, max_tokens=6000)
+        # ── Step 3: Claude disabled — unmatched functions flagged as coming_soon ──
+        if still_unmatched:
+            log.info(f"[Tier 3 - Claude] DISABLED — {len(still_unmatched)} function(s) marked as coming_soon")
+        else:
+            log.info(f"[Tier 3 - Claude] SKIPPED — all functions handled by Tier 1/2")
+        return self._build_tier12_analysis(code, source_language, rule_result, local_matches, still_unmatched)
 
         json_match = re.search(r'\{[\s\S]*\}', raw_response)
         if not json_match:
@@ -344,6 +326,85 @@ class AIAnalyzer:
         analysis.raw["rule_engine_unmatched"]= rule_result.unmatched
 
         return analysis
+
+    def _find_line_numbers(self, code: str, fn_name: str) -> tuple:
+        """Return (start_line, end_line) for a function by scanning the source."""
+        lines = code.splitlines()
+        start = 0
+        for i, line in enumerate(lines, 1):
+            if re.search(rf'\b{re.escape(fn_name)}\s*\(', line):
+                start = i
+                break
+        if not start:
+            return 0, 0
+        depth, end = 0, start
+        for i, line in enumerate(lines[start - 1:], start):
+            depth += line.count('{') - line.count('}')
+            if i > start and depth <= 0:
+                end = i
+                break
+        return start, end
+
+    def _build_tier12_analysis(self, code, source_language, rule_result, local_matches, still_unmatched=None) -> "ProgramAnalysis":
+        """Build ProgramAnalysis from Tier 1+2 results only — no Claude call."""
+        functions = []
+
+        for rm in rule_result.matched:
+            start, end = self._find_line_numbers(code, rm.function_name)
+            functions.append(FunctionAnalysis(
+                name=rm.function_name,
+                start_line=start, end_line=end,
+                category=rm.sle17_category,
+                recommended_language=rm.target_lang,
+                energy_savings_percent=rm.energy_saving,
+                reason=(f"{rm.description} "
+                        f"[Rule engine: {rm.confidence:.0%} confidence, "
+                        f"signals: {', '.join(rm.matched_signals[:3])}]"),
+                is_orchestrator=False, dependencies=[], signature="",
+                rewritten_code="",
+                original_code=self._extract_function(code, rm.function_name) or "",
+            ))
+
+        for fn_name, lc in local_matches.items():
+            start, end = self._find_line_numbers(code, fn_name)
+            functions.append(FunctionAnalysis(
+                name=fn_name,
+                start_line=start, end_line=end,
+                category=lc.category,
+                recommended_language=lc.target_language,
+                energy_savings_percent=lc.energy_saving,
+                reason=(f"SLE'17 category '{lc.category}' detected by "
+                        f"CodeBERT classifier ({lc.confidence:.0%} confidence)"),
+                is_orchestrator=False, dependencies=[], signature="",
+                rewritten_code="",
+                original_code=self._extract_function(code, fn_name) or "",
+            ))
+
+        for fn_name in (still_unmatched or []):
+            start, end = self._find_line_numbers(code, fn_name)
+            functions.append(FunctionAnalysis(
+                name=fn_name,
+                start_line=start, end_line=end,
+                category="unknown",
+                recommended_language="coming_soon",
+                energy_savings_percent=0,
+                reason="Deep analysis coming soon — create an account to unlock AI-powered optimization for complex functions.",
+                is_orchestrator=False, dependencies=[], signature="",
+                rewritten_code="",
+                original_code=self._extract_function(code, fn_name) or "",
+            ))
+
+        return ProgramAnalysis(
+            source_language=source_language,
+            functions=functions,
+            orchestrator_modifications="",
+            graalvm_imports="",
+            raw={
+                "rule_engine_coverage": rule_result.coverage,
+                "rule_engine_matched":  [m.function_name for m in rule_result.matched],
+                "rule_engine_unmatched": rule_result.unmatched,
+            },
+        )
 
     def _build_no_key_analysis(self, code, source_language, rule_result, local_matches, still_unmatched) -> "ProgramAnalysis":
         """Build a partial ProgramAnalysis from Tier 1+2 only when no API key is present."""
@@ -421,13 +482,42 @@ class AIAnalyzer:
                 return code[start:start+1000]
         return None
 
-    def _detect_language_fast(self, code: str) -> str:
-        """Quick language detection without API call."""
-        if "def " in code and "import " in code:     return "python"
+    def _detect_language_fast(self, code: str, filename: str = "") -> str:
+        """Detect language using pygments content analysis, with extension as tiebreaker."""
+        _LANG_MAP = {
+            "python": "python", "java": "java",
+            "javascript": "javascript", "typescript": "javascript",
+            "ruby": "ruby", "r": "r",
+        }
+        _EXT_MAP = {
+            "py": "python", "java": "java", "js": "javascript",
+            "ts": "javascript", "rb": "ruby", "r": "r",
+        }
+        try:
+            from pygments.lexers import guess_lexer, guess_lexer_for_filename
+            from pygments.util import ClassNotFound
+            lexer = None
+            if filename:
+                try:
+                    lexer = guess_lexer_for_filename(filename, code)
+                except ClassNotFound:
+                    pass
+            if lexer is None:
+                lexer = guess_lexer(code)
+            name = lexer.name.lower().split()[0]
+            if name in _LANG_MAP:
+                return _LANG_MAP[name]
+        except Exception:
+            pass
+        # fallback: extension then simple heuristics
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        if ext in _EXT_MAP:
+            return _EXT_MAP[ext]
+        if "def " in code and "import " in code:      return "python"
         if "public class" in code or "void " in code: return "java"
         if "function " in code or "const " in code:   return "javascript"
         if "def " in code and "end" in code:           return "ruby"
-        return "python"  # safe default
+        return "python"
 
     @staticmethod
     def _detect_code_language(code: str) -> str:

@@ -1109,7 +1109,7 @@
       "notes": "Ontario grid — very clean. EIA fallback: NYISO (closest US BA)."
     },
     {
-      "name": "on-premises-datacenter",
+      "name": "on-prem-dc",
       "provider": "On-Premises",
       "location": "On-Premises Datacenter",
       "watttime_region": "ERCOT_HOUSTON",

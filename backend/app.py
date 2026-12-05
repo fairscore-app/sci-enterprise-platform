@@ -187,10 +187,10 @@ APP_DEPLOYMENTS: dict[str, str] = {
 APP_NAMESPACE = "your-namespace"
 
 # ── SCI constants (IF spec) ───────────────────────────────────────────────────
-TEADS_X  = [0, 10, 50, 100]
-TEADS_Y  = [0.12, 0.32, 0.75, 1.02]
-NET_COEFF_KWH_PER_GB  = 0.001      # CCF
-MEM_COEFF_KWH_PER_GB_HR = 0.000392 # CCF
+from sci_core import (
+    TEADS_X, TEADS_Y, NET_COEFF_KWH_PER_GB, MEM_COEFF_KWH_PER_GB_HR,
+    compute_sci_pipeline,
+)
 
 # ── in-memory cache ───────────────────────────────────────────────────────────
 _servers_cache = {}
@@ -317,13 +317,7 @@ def load_all_data():
 #  HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _lerp(x: float, xs: list[float], ys: list[float]) -> float:
-    x = max(xs[0], min(xs[-1], x))
-    for i in range(len(xs) - 1):
-        if xs[i] <= x <= xs[i + 1]:
-            t = (x - xs[i]) / (xs[i + 1] - xs[i])
-            return ys[i] + t * (ys[i + 1] - ys[i])
-    return ys[-1]
+from sci_core import _lerp  # re-exported for callers within this module
 
 
 def _exec_prometheus_query(promql: str) -> dict | None:
@@ -611,41 +605,7 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     # ══════════════════════════════════════════════════════════════════════════
     #  SCI PIPELINE
     # ══════════════════════════════════════════════════════════════════════════
-    dur_s = duration_hours * 3600
-    dur_h = duration_hours
-    
-    # 1. Teads interpolate
-    cpu_factor = _lerp(avg_cpu, TEADS_X, TEADS_Y)
-    
-    # 2-6. CPU energy
-    cpu_wattage = cpu_factor * tdp
-    watt_dur = cpu_wattage * dur_s
-    cpu_raw_kwh = watt_dur / 3_600_000.0
-    vcpu_ratio = vcpus_total / max(vcpus_alloc, 1)
-    cpu_energy = cpu_raw_kwh / vcpu_ratio
-    
-    # 7. Memory energy
-    mem_energy = mem_gb * (avg_mem / 100.0) * MEM_COEFF_KWH_PER_GB_HR * dur_h
-    
-    # 8. Network energy
-    net_energy = avg_net_gb * NET_COEFF_KWH_PER_GB
-    
-    # 9. Sum energy
-    it_energy = cpu_energy + mem_energy + net_energy
-    
-    # 10. PUE
-    total_energy = it_energy * pue
-    
-    # 12. Operational carbon
-    carbon_op = total_energy * intensity
-    
-    # 13. Embodied carbon
-    time_ratio = dur_s / max(lifespan_s, 1)
-    carbon_emb = emb_total * time_ratio
-    
-    # 14. Total carbon
-    carbon = carbon_op + carbon_emb
-    
+
     # 15. SCI — use live functional unit count when available
     #     Priority: ADO → Cloudflare → GA4 → config-estimate
     ga_views_per_hour      = _fetch_ga_views_per_hour(app_name) if use_live_metrics else None
@@ -672,13 +632,18 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     else:
         fu_count = config["functional_unit"].get("average_per_hour", 1000) * duration_hours
         fu_source = "config-estimate"
-    sci = carbon / max(fu_count, 1)
-    
-    # ── scale by server count ─────────────────────────────────────────────────
-    carbon_total = carbon * server_count
-    carbon_op_total = carbon_op * server_count
-    carbon_emb_total = carbon_emb * server_count
-    energy_total = total_energy * server_count
+    _pipe = compute_sci_pipeline(
+        avg_cpu=avg_cpu, avg_mem=avg_mem, net_gbps=_net_gbps,
+        tdp=tdp, vcpus_alloc=vcpus_alloc, vcpus_total=vcpus_total,
+        mem_gb=mem_gb, pue=pue, intensity=intensity,
+        server_count=server_count, duration_hours=duration_hours,
+        fu_count=fu_count, emb_total=emb_total, lifespan_s=lifespan_s,
+    )
+    sci              = _pipe["sci"]
+    carbon_total     = _pipe["carbon_gco2e"]
+    carbon_op_total  = _pipe["carbon_operational_gco2e"]
+    carbon_emb_total = _pipe["carbon_embodied_gco2e"]
+    energy_total     = _pipe["total_energy_kwh"]
     
     # ── cost estimate ─────────────────────────────────────────────────────────
     cost_per_hr = server.get("cost_per_hour_usd")
@@ -688,7 +653,7 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
         cost_total = None
     
     return {
-        "app_name": app_name,
+        "app_name": config.get("app_name", app_name),
         "sci": round(sci, 8),
         "functional_unit": config["functional_unit"]["type"],
         "functional_unit_count": fu_count,
@@ -818,7 +783,7 @@ _REGION_ZONES: dict[str, str] = {
     "us-central1":"us","us-east1":"us","us-east4":"us",
     "us-west1":"us","us-west2":"us","us-west3":"us",
     "do-nyc1":"us","do-nyc3":"us","do-sfo3":"us",
-    "on-premises-datacenter":"us","CAISO_NORTH":"us",
+    "on-prem-dc":"us","CAISO_NORTH":"us",
     # EU / EEA (incl. Switzerland, Norway)
     "eu-west-1":"eu","eu-west-3":"eu","eu-central-1":"eu","eu-central-2":"eu",
     "eu-north-1":"eu","eu-south-1":"eu",
@@ -1093,7 +1058,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
 
     # Geographic equivalents: on-prem region → nearest cloud region per provider
     _CLOUD_EQUIV: dict[str, dict[str, str]] = {
-        "on-premises-datacenter": {   # Texas / ERCOT
+        "on-prem-dc": {   # Texas / ERCOT
             "AWS":          "us-east-1",
             "Azure":        "southcentralus",
             "GCP":          "us-central1",
@@ -1547,7 +1512,7 @@ def list_apps():
     for app_name, app_data in _apps_cache.items():
         config = app_data["config"]
         apps.append({
-            "app_name": app_name,
+            "app_name": config.get("app_name", app_name),
             "description": config.get("description", ""),
             "server_type": config["server_config"]["server_type"],
             "server_count": config["server_config"]["count"],
@@ -1776,6 +1741,7 @@ def custom_sci():
         if not region_info:
             return jsonify({"error": f"Unknown region: {region_name}"}), 400
 
+        server = None
         if server_type:
             server      = _servers_cache[server_type]
             vcpus_alloc = server["specifications"]["vcpus"]
@@ -1824,30 +1790,26 @@ def custom_sci():
                 instance_type           = instance_type_key,
                 cpu_utilization_percent = avg_cpu,
             )
+            cached_emb = server.get("embodied_carbon", {}).get("allocated_share_gco2e") if server else None
             emb_total  = boavizta_emb if boavizta_emb is not None \
-                         else server["embodied_carbon"]["allocated_share_gco2e"]
-            emb_source = "boavizta" if boavizta_emb is not None else "cached"
+                         else (cached_emb if cached_emb is not None else 500_000.0)
+            emb_source = "boavizta" if boavizta_emb is not None else ("cached" if cached_emb is not None else "default-estimate")
 
-        cpu_factor  = _lerp(avg_cpu, TEADS_X, TEADS_Y)
-        cpu_energy  = (cpu_factor * tdp * dur_s / 3_600_000.0) / max(vcpus_total / vcpus_alloc, 1)
-        mem_energy  = mem_gb * (avg_mem / 100.0) * MEM_COEFF_KWH_PER_GB_HR * dur_h
-        net_energy  = (net_gbps * dur_s * 3600) * NET_COEFF_KWH_PER_GB
-        it_energy   = cpu_energy + mem_energy + net_energy
-        total_energy= it_energy * pue
+        fu_count = fu_per_hour * dur_h
+        _pipe = compute_sci_pipeline(
+            avg_cpu=avg_cpu, avg_mem=avg_mem, net_gbps=net_gbps,
+            tdp=tdp, vcpus_alloc=vcpus_alloc, vcpus_total=vcpus_total,
+            mem_gb=mem_gb, pue=pue, intensity=intensity,
+            server_count=server_count, duration_hours=dur_h,
+            fu_count=fu_count, emb_total=emb_total, lifespan_s=lifespan_s,
+        )
+        sci              = _pipe["sci"]
+        carbon_total     = _pipe["carbon_gco2e"]
+        carbon_op_total  = _pipe["carbon_operational_gco2e"]
+        carbon_emb_total = _pipe["carbon_embodied_gco2e"]
+        energy_total     = _pipe["total_energy_kwh"]
 
-        carbon_op   = total_energy * intensity
-        carbon_emb  = emb_total * (dur_s / max(lifespan_s, 1))
-        carbon      = carbon_op + carbon_emb
-
-        fu_count    = fu_per_hour * dur_h
-        sci         = carbon / max(fu_count, 1)
-
-        carbon_total     = carbon * server_count
-        carbon_op_total  = carbon_op * server_count
-        carbon_emb_total = carbon_emb * server_count
-        energy_total     = total_energy * server_count
-
-        cost_per_hr = server.get("cost_per_hour_usd")
+        cost_per_hr = server.get("cost_per_hour_usd") if server else None
         cost_total  = round(cost_per_hr * server_count * dur_h, 2) if cost_per_hr else None
 
         sci_result = {
@@ -1885,7 +1847,7 @@ def custom_sci():
             sci_result.update(scope3)
 
         recs = generate_optimization_recommendations(app_name, sci_result)
-        return jsonify({**sci_result, "recommendations": recs})
+        return jsonify({**sci_result, "network_egress_gbps": net_gbps, "recommendations": recs})
 
     except Exception as e:
         traceback.print_exc()
@@ -1909,6 +1871,22 @@ def language_optimize():
             f"{LANGUAGE_OPTIMIZER_URL}/api/analyze",
             json=payload,
             timeout=120,
+        )
+        return Response(resp.content, status=resp.status_code, content_type="application/json")
+    except http.exceptions.ConnectionError:
+        return jsonify({"error": "Language Optimizer service is unavailable"}), 503
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/language-optimize-status/<job_id>", methods=["GET"])
+def language_optimize_status(job_id):
+    """Proxy job-status polling to the Language Optimizer service."""
+    try:
+        resp = http.get(
+            f"{LANGUAGE_OPTIMIZER_URL}/api/jobs/{job_id}",
+            timeout=10,
         )
         return Response(resp.content, status=resp.status_code, content_type="application/json")
     except http.exceptions.ConnectionError:

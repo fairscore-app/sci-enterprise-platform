@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import GrowthImpact from './components/GrowthImpact.jsx';
+import { OverflowMenu, HamburgerMenu, GridSelect } from './components/HeaderMenu.jsx';
+import ConfirmDialog from './components/ConfirmDialog.jsx';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Zap, RefreshCw, X, Upload, Download, FileText, Pencil, TriangleAlert, Settings2, Clock, TrendingDown, Cloud, Lightbulb, Plus, MapPin, Smartphone, Car, TreePine, Home, Shield, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Zap, X, Upload, Download, FileText, Pencil, TriangleAlert, Settings2, Clock, TrendingDown, Cloud, Lightbulb, Plus, MapPin, Smartphone, Car, TreePine, Home, Shield, ChevronRight, ChevronLeft, Copy } from 'lucide-react';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DESIGN TOKENS - corporate enterprise theme
@@ -99,16 +101,13 @@ const LOADING_STEPS = [
   'Preparing FairScore dashboard…',
 ];
 
-const GLOBES = ['🌍', '🌎', '🌏'];
 
 function LoadingGlobe() {
-  const [frame, setFrame] = useState(0);
-  const [step,  setStep]  = useState(0);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
-    const globe = setInterval(() => setFrame(f => (f + 1) % 3), 220);
-    const text  = setInterval(() => setStep(s  => (s + 1) % LOADING_STEPS.length), 1800);
-    return () => { clearInterval(globe); clearInterval(text); };
+    const text = setInterval(() => setStep(s => (s + 1) % LOADING_STEPS.length), 1800);
+    return () => clearInterval(text);
   }, []);
 
   return (
@@ -116,16 +115,26 @@ function LoadingGlobe() {
       display:'flex', alignItems:'center', justifyContent:'center',
       minHeight:'100vh', background:T.bg,
     }}>
+      <style>{`@keyframes balance{0%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}100%{transform:rotate(-10deg)}}`}</style>
       <div style={{ textAlign:'center' }}>
-        <div style={{ fontSize:72, lineHeight:1, marginBottom:24, userSelect:'none' }}>
-          {GLOBES[frame]}
+        <div style={{ marginBottom:24, userSelect:'none' }}>
+          <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
+            style={{ animation:'balance 2s ease-in-out infinite', transformOrigin:'50% 40%' }}>
+            <line x1="2" y1="7" x2="22" y2="7"/>
+            <circle cx="12" cy="7" r="1.4" fill={T.green} stroke="none"/>
+            <line x1="4.5" y1="7" x2="3" y2="15"/>
+            <line x1="4.5" y1="7" x2="6" y2="15"/>
+            <path d="M1.5 15 Q4.5 19.5 7.5 15"/>
+            <line x1="19.5" y1="7" x2="18" y2="15"/>
+            <line x1="19.5" y1="7" x2="21" y2="15"/>
+            <path d="M16.5 15 Q19.5 19.5 22.5 15"/>
+            <line x1="12" y1="8.4" x2="12" y2="21"/>
+            <line x1="9" y1="21" x2="15" y2="21"/>
+          </svg>
         </div>
         <div style={{ marginBottom:10 }}>
-          <div style={{
-            color:T.text, fontSize:22, fontWeight:700,
-            letterSpacing:'-0.01em',
-          }}>
-            Fair<span style={{ color:T.green }}>Score</span>
+          <div style={{ marginBottom:4 }}>
+            <span style={{ fontWeight:700, fontSize:26, letterSpacing:'-0.4px', background:'linear-gradient(90deg,#e8e6f0 20%,rgba(82,183,136,0.72) 100%)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text' }}>FairScore</span><span style={{ color:T.green, fontWeight:700, fontSize:26 }}>.app</span>
           </div>
           <div style={{ color:T.dim, fontSize:12, letterSpacing:'0.04em', textTransform:'uppercase' }}>
             Enterprise SCI Platform
@@ -167,6 +176,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .header-subtitle{font-size:11px;color:${T.dim};margin-left:8px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .header-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .header-controls select{max-width:160px}
+.header-desktop{display:flex}
+.header-mobile{display:none}
 .main-content{padding:20px;max-width:1600px;margin:0 auto}
 .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:20px;margin-bottom:20px}
 .metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -176,6 +187,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .header{padding:10px 12px;gap:6px}
   .header-badge-hide{display:none}
   .header-subtitle{display:none}
+  .header-desktop{display:none}
+  .header-mobile{display:flex}
   .main-content{padding:12px}
   .detail-grid{grid-template-columns:1fr}
   .ado-summary{grid-template-columns:1fr 1fr}
@@ -189,6 +202,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .metrics-grid{grid-template-columns:1fr}
   .ado-summary{grid-template-columns:1fr 1fr}
 }
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes balance{0%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}100%{transform:rotate(-10deg)}}
 `;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -334,8 +349,9 @@ export default function App() {
   const [serverList, setServerList] = useState([]);
   const [customApps, setCustomApps] = useState([]); // user-submitted apps
   const [panelOpen, setPanelOpen] = useState(false);
-  const [panelDirty, setPanelDirty] = useState(false); // unsaved form data
-  const [form, setForm] = useState({
+  const [panelDirty, setPanelDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const BLANK_FORM = {
     app_name: '', provider: '', server_type: '', region: '',
     server_count: 1, cpu_utilization_percent: 50,
     memory_utilization_percent: 50, network_egress_gbps: 0,
@@ -350,7 +366,8 @@ export default function App() {
     cacri_warmup_buffer_min: 15,
     cacri_peak_start_hr: '',
     cacri_peak_end_hr: '',
-  });
+  };
+  const [form, setForm] = useState(BLANK_FORM);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError]     = useState(null);
   const [selectedApp, setSelectedApp] = useState(null);
@@ -369,13 +386,16 @@ export default function App() {
   const [langOptLoading, setLangOptLoading] = useState(false);
   const [langOptResult, setLangOptResult]   = useState(null);
   const [langOptError, setLangOptError]     = useState(null);
+  const [langOptJobId, setLangOptJobId]     = useState(null);
+  const [langOptQueuePos, setLangOptQueuePos] = useState(null);
   const langOptInputRef = useRef(null);
+  const langOptPollRef  = useRef(null);
   const importCSVRef    = useRef(null);
 
   useEffect(() => {
     fetchData(liveMode, gridProvider);
     // If AzureDevOps is already selected, refresh the detail panel to match the new mode
-    if (selectedApp?.app_name === 'AzureDevOps') {
+    if (selectedApp?.app_name === 'DevOps') {
       setAdoDetails(null);
       setAdoError(null);
       setAdoLoading(true);
@@ -505,8 +525,8 @@ export default function App() {
     },
     {
       icon: <Plus size={48} style={{ color: T.purple }}/>,
-      title: 'Add Your App',
-      body:  'Use "Add Your App" to calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming platforms also get a Scope 3 downstream estimate for viewer device energy.',
+      title: 'Simulate Your App',
+      body:  'Use "Simulate Your App" to calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming platforms also get a Scope 3 downstream estimate for viewer device energy.',
     },
   ];
   const VERIFY_STEP = TUTORIAL_STEPS.length;
@@ -596,7 +616,7 @@ export default function App() {
     { selector:'[data-tour="app-list"]',    position:'right',  title:'App Rankings',           body:'Every app is ranked by its SCI score — grams of CO₂eq per functional unit. Lower is greener. Click any card to open the full breakdown.' },
     { selector:'[data-tour="live-toggle"]', position:'bottom', title:'Live Metrics',            body:'Toggle this to pull real-time CPU, memory, network, and functional-unit data from your cloud APIs. SCI recalculates instantly using actual numbers instead of config estimates.' },
     { selector:'[data-tour="grid-select"]', position:'bottom', title:'Grid Carbon Source',      body:'Choose where carbon intensity data comes from — EIA (US regional), Electricity Maps (global live), or WattTime (marginal emissions). Different sources give different SCI values.' },
-    { selector:'[data-tour="add-app"]',     position:'bottom', title:'Add Your App',            body:'Calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming apps automatically include a Scope 3 estimate for viewer device energy.' },
+    { selector:'[data-tour="add-app"]',     position:'bottom', title:'Simulate Your App',            body:'Calculate SCI for any infrastructure — cloud VMs, on-premises servers, or custom hardware. Streaming apps automatically include a Scope 3 estimate for viewer device energy.' },
     { selector:'[data-tour="app-detail"]',  position:'left',   title:'Recommendations',         body:'After clicking a card you see the full SCI breakdown: operational carbon, embodied hardware carbon, energy usage, and tailored recommendations — region relocation, time-shifting, right-sizing, or cloud migration — each with carbon saving and cost estimates.' },
   ];
 
@@ -604,7 +624,12 @@ export default function App() {
     if (!tourActive) { setTourRect(null); return; }
     const step = TOUR_STEPS[tourStep];
     const el   = document.querySelector(step.selector);
-    if (!el) { setTourRect(null); return; }
+    if (!el) {
+      // element not in DOM (e.g. app-detail requires an open card) — end the tour
+      setTourActive(false);
+      setTourRect(null);
+      return;
+    }
     el.scrollIntoView({ behavior:'smooth', block:'center' });
     setTimeout(() => {
       const r = el.getBoundingClientRect();
@@ -620,12 +645,25 @@ export default function App() {
   };
 
   const closePanel = () => {
-    if (panelDirty && !window.confirm(
-      'You have unsaved changes. If you close without submitting or downloading your config, your data will be lost. Close anyway?'
-    )) return;
+    if (panelDirty) { setConfirmClose(true); return; }
     setPanelOpen(false);
     setPanelDirty(false);
+    setForm(BLANK_FORM);
   };
+
+  const confirmClosePanel = () => {
+    setConfirmClose(false);
+    setPanelOpen(false);
+    setPanelDirty(false);
+    setForm(BLANK_FORM);
+  };
+
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e) => { if (e.key === 'Escape') closePanel(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panelOpen, panelDirty]);
 
   const submitCustomApp = async () => {
     setFormLoading(true);
@@ -719,7 +757,7 @@ export default function App() {
       'field,value',
       'app_name,My On-Prem Server',
       'provider,On-Premises',
-      'region,on-premises-datacenter',
+      'region,on-prem-dc',
       'server_count,1',
       'vcpus,16',
       'memory_gb,64',
@@ -835,10 +873,48 @@ export default function App() {
     setPanelOpen(true);
   };
 
+  const cloneApp = (app) => {
+    const isOnPrem = !app.server_type || app.server_type === 'custom-hardware';
+    const guessProvider = (st) => {
+      if (!st) return 'On-Premises';
+      if (st.startsWith('aws-'))   return 'AWS';
+      if (st.startsWith('gcp-'))   return 'GCP';
+      if (st.startsWith('azure-')) return 'Azure';
+      if (st.startsWith('do-'))    return 'DigitalOcean';
+      return 'On-Premises';
+    };
+    setForm(prev => ({
+      ...prev,
+      app_name:                   `Copy of ${app.app_name}`,
+      provider:                   isOnPrem ? 'On-Premises' : guessProvider(app.server_type),
+      server_type:                isOnPrem ? '' : (app.server_type ?? prev.server_type),
+      region:                     app.region          ?? prev.region,
+      server_count:               app.server_count    ?? prev.server_count,
+      cpu_utilization_percent:    app.cpu_utilization_percent    ?? prev.cpu_utilization_percent,
+      memory_utilization_percent: app.memory_utilization_percent ?? prev.memory_utilization_percent,
+      network_egress_gbps:        app.network_egress_gbps        ?? 0,
+      functional_unit_type:       app.functional_unit  ?? prev.functional_unit_type,
+      functional_unit_per_hour:   app.functional_unit_count ?? prev.functional_unit_per_hour,
+      workload_pattern:           app.workload_pattern ?? prev.workload_pattern,
+      cacri_mission_critical:     app.cacri_mission_critical  ?? prev.cacri_mission_critical,
+      cacri_rto_minutes:          app.cacri_rto_minutes       ?? prev.cacri_rto_minutes,
+      cacri_failover_share:       app.cacri_failover_share    ?? prev.cacri_failover_share,
+      cacri_vm_boot_minutes:      app.cacri_vm_boot_minutes   ?? prev.cacri_vm_boot_minutes,
+      cacri_server_age_years:     app.cacri_server_age_years  ?? prev.cacri_server_age_years,
+      cacri_warmup_buffer_min:    app.cacri_warmup_buffer_min ?? prev.cacri_warmup_buffer_min,
+      cacri_peak_start_hr:  app.cacri_peak_start_hr != null ? String(app.cacri_peak_start_hr) : '',
+      cacri_peak_end_hr:    app.cacri_peak_end_hr   != null ? String(app.cacri_peak_end_hr)   : '',
+      expected_growth:      app.expected_growth != null ? String(app.expected_growth) : '10',
+      ...(isOnPrem ? { vcpus: app.vcpus ?? prev.vcpus, memory_gb: app.memory_gb ?? prev.memory_gb, cpu_tdp_watts: app.cpu_tdp_watts ?? prev.cpu_tdp_watts, pue: app.pue ?? prev.pue } : {}),
+    }));
+    setPanelDirty(false);
+    setPanelOpen(true);
+  };
+
   const selectApp = (app) => {
     setSelectedApp(app.app);
     setRecommendations(app.recommendations || []);
-    if (app.app.app_name === 'AzureDevOps') {
+    if (app.app.app_name === 'DevOps') {
       setAdoDetails(null);
       setAdoError(null);
       setAdoLoading(true);
@@ -849,11 +925,60 @@ export default function App() {
     }
   };
 
+  const stopLangOptPolling = () => {
+    if (langOptPollRef.current) {
+      clearInterval(langOptPollRef.current);
+      langOptPollRef.current = null;
+    }
+  };
+
+  const startLangOptPolling = (jobId) => {
+    stopLangOptPolling();
+    langOptPollRef.current = setInterval(async () => {
+      try {
+        const resp = await fetch(`/api/language-optimize-status/${jobId}`);
+        if (!resp.ok) {
+          stopLangOptPolling();
+          setLangOptJobId(null);
+          setLangOptQueuePos(null);
+          setLangOptError('Failed to check job status.');
+          setLangOptLoading(false);
+          return;
+        }
+        const data = await resp.json();
+        if (data.status === 'pending' || data.status === 'running') {
+          setLangOptQueuePos(data.position ?? null);
+        } else if (data.status === 'done') {
+          stopLangOptPolling();
+          setLangOptJobId(null);
+          setLangOptQueuePos(null);
+          setLangOptResult(data.result);
+          setLangOptLoading(false);
+        } else if (data.status === 'failed') {
+          stopLangOptPolling();
+          setLangOptJobId(null);
+          setLangOptQueuePos(null);
+          setLangOptError(data.error || 'Analysis failed in queue.');
+          setLangOptLoading(false);
+        }
+      } catch {
+        stopLangOptPolling();
+        setLangOptJobId(null);
+        setLangOptQueuePos(null);
+        setLangOptError('Connection lost while waiting for result.');
+        setLangOptLoading(false);
+      }
+    }, 3000);
+  };
+
   const analyzeLanguage = async () => {
     if (!langOptFile) return;
     setLangOptLoading(true);
     setLangOptResult(null);
     setLangOptError(null);
+    setLangOptJobId(null);
+    setLangOptQueuePos(null);
+    let queued = false;
     try {
       const code = await langOptFile.text();
       const resp = await fetch('/api/language-optimize', {
@@ -861,19 +986,32 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, filename: langOptFile.name }),
       });
+      if (resp.status === 503) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error || 'Service is busy — queue is full. Please try again in a few minutes.');
+      }
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || data.detail || 'Analysis failed');
+      if (resp.status === 202) {
+        queued = true;
+        setLangOptJobId(data.job_id);
+        setLangOptQueuePos(data.position);
+        startLangOptPolling(data.job_id);
+        return;
+      }
       setLangOptResult(data);
     } catch (e) {
       setLangOptError(e.message);
     } finally {
-      setLangOptLoading(false);
+      if (!queued) setLangOptLoading(false);
     }
   };
 
-  const getSCIColor = (sci) => {
-    if (sci < 0.01) return T.green;
-    if (sci < 0.05) return T.amber;
+  const getSCIColor = (sci, min, max) => {
+    if (min === max) return T.amber;
+    const t = (sci - min) / (max - min); // 0 = best (lowest), 1 = worst (highest)
+    if (t < 0.33) return T.green;
+    if (t < 0.67) return T.amber;
     return T.red;
   };
 
@@ -945,6 +1083,10 @@ export default function App() {
   }
 
   // ── render ────────────────────────────────────────────────────────────────
+  const _allVisible = [...apps, ...customApps].filter(it => visibleApps === null || visibleApps.has(it.app.app_name));
+  const _sciMin = Math.min(..._allVisible.map(it => it.app.sci));
+  const _sciMax = Math.max(..._allVisible.map(it => it.app.sci));
+
   return (
     <>
       <style>{CSS}</style>
@@ -969,45 +1111,41 @@ export default function App() {
             <span className="header-subtitle">Enterprise SCI Platform</span>
           </div>
         </div>
-        <div className="header-controls">
+        {/* Desktop controls — hidden on mobile */}
+        <div className="header-controls header-desktop">
           <button
             data-tour="live-toggle"
             className={liveMode ? 'btn-primary' : 'btn-secondary'}
             onClick={() => setLiveMode(v => !v)}
-            title={liveMode ? 'Using live Prometheus metrics' : 'Using static config values'}
+            title={liveMode ? 'Using live metrics' : 'Using static config values'}
           >
-            <Zap size={13} style={{verticalAlign:'middle',marginRight:4}}/>{liveMode ? 'Live Metrics ON' : 'Live Metrics OFF'}
+            <Zap size={13} style={{verticalAlign:'middle',marginRight:4}}/>{liveMode ? 'Live ON' : 'Live OFF'}
           </button>
-          {availableGridProviders.length > 0 && (
-            <select
-              data-tour="grid-select"
-              value={gridProvider}
-              onChange={e => setGridProvider(e.target.value)}
-              title="Grid carbon intensity data source"
-              style={{
-                background: '#1e2535',
-                border: `1px solid ${T.border}`,
-                borderRadius: 6,
-                color: '#e2e8f0',
-                fontSize: 13,
-                padding: '5px 8px',
-                cursor: 'pointer',
-              }}
-            >
-              {availableGridProviders.map(p => (
-                <option key={p.id} value={p.id} style={{ background: '#1e2535', color: '#e2e8f0' }}>{p.label}</option>
-              ))}
-            </select>
-          )}
-          <button data-tour="add-app" className="btn-primary" onClick={() => { setPanelOpen(true); setPanelDirty(false); }}>
-            <Plus size={14} style={{verticalAlign:'middle',marginRight:4}}/>Add Your App
+          <GridSelect
+            gridProvider={gridProvider}
+            setGridProvider={setGridProvider}
+            availableGridProviders={availableGridProviders}
+          />
+          <button data-tour="add-app" className="btn-primary" onClick={() => { setForm(BLANK_FORM); setPanelDirty(false); setPanelOpen(true); }}>
+            <Plus size={14} style={{verticalAlign:'middle',marginRight:4}}/>Simulate Your App
           </button>
-          <button className="btn-secondary header-refresh" onClick={() => fetchData(liveMode, gridProvider)}>
-            <RefreshCw size={13} style={{verticalAlign:'middle',marginRight:4}}/>Refresh
-          </button>
-          <button className="btn-secondary" onClick={startTour} title="Take a guided tour" style={{ padding:'5px 10px' }}>
-            ? Tour
-          </button>
+          <OverflowMenu
+            onRefresh={() => fetchData(liveMode, gridProvider)}
+            onTour={startTour}
+          />
+        </div>
+        {/* Mobile hamburger — hidden on desktop */}
+        <div className="header-mobile">
+          <HamburgerMenu
+            liveMode={liveMode}
+            setLiveMode={setLiveMode}
+            gridProvider={gridProvider}
+            setGridProvider={setGridProvider}
+            availableGridProviders={availableGridProviders}
+            onSimulate={() => { setForm(BLANK_FORM); setPanelDirty(false); setPanelOpen(true); }}
+            onRefresh={() => fetchData(liveMode, gridProvider)}
+            onTour={startTour}
+          />
         </div>
       </div>
 
@@ -1034,46 +1172,51 @@ export default function App() {
               {/* APP COMPARISON GRID */}
               <Card title="Application SCI Comparison" badge={liveMode ? 'live metrics' : 'static metrics'} style={{ marginBottom:20 }}>
                 <div data-tour="app-list" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
-                  {visible.map((item, i) => {
+                  {visible.map((item) => {
                     const app = item.app;
-                    const color = getSCIColor(app.sci);
+                    const color = getSCIColor(app.sci, _sciMin, _sciMax);
                     return (
                       <div key={app.app_name}
                         onClick={() => selectApp(item)}
-                        style={{ background:T.surf2, border:`2px solid ${selectedApp?.app_name===app.app_name ? T.blue : T.border}`, borderRadius:8, padding:16, cursor:'pointer', transition:'all .2s', position:'relative' }}
+                        style={{ background:T.surf2, border:`2px solid ${selectedApp?.app_name===app.app_name ? T.blue : T.border}`, borderRadius:8, padding:16, cursor:'pointer', transition:'all .2s' }}
                         onMouseEnter={e => e.currentTarget.style.borderColor = T.blue}
                         onMouseLeave={e => { if(selectedApp?.app_name !== app.app_name) e.currentTarget.style.borderColor = T.border }}
                       >
-                        {/* Edit / Remove buttons for custom apps */}
-                        {app.is_custom && (
-                          <div style={{ position:'absolute', top:8, right:8, display:'flex', gap:4 }}>
-                            <button
-                              onClick={e => { e.stopPropagation(); editCustomApp(app.app_name); }}
-                              style={{ background:T.blue+'33', border:'none', borderRadius:4, color:T.blue, padding:'2px 6px', cursor:'pointer', lineHeight:1 }}
-                              title="Edit custom app"
-                            ><Pencil size={12}/></button>
-                            <button
-                              onClick={e => { e.stopPropagation(); removeCustomApp(app.app_name); }}
-                              style={{ background:T.red+'33', border:'none', borderRadius:4, color:T.red, padding:'2px 6px', cursor:'pointer', lineHeight:1 }}
-                              title="Remove custom app"
-                            ><X size={12}/></button>
+                        {/* Card top row: Clone | Title | Edit+X */}
+                        <div style={{ display:'grid', gridTemplateColumns:'28px 1fr 56px', alignItems:'center', marginBottom:8, gap:4 }}>
+                          <button
+                            onClick={e => { e.stopPropagation(); cloneApp(app); }}
+                            style={{ background:T.purple+'33', border:'none', borderRadius:4, color:T.purple, padding:'4px 6px', cursor:'pointer', lineHeight:1 }}
+                            title="Clone into Simulate Your App"
+                          ><Copy size={12}/></button>
+                          <div style={{ textAlign:'center', fontWeight:600, fontSize:15 }}>{app.app_name}</div>
+                          <div style={{ display:'flex', gap:4, justifyContent:'flex-end' }}>
+                            {app.is_custom && (<>
+                              <button
+                                onClick={e => { e.stopPropagation(); editCustomApp(app.app_name); }}
+                                style={{ background:T.blue+'33', border:'none', borderRadius:4, color:T.blue, padding:'4px 6px', cursor:'pointer', lineHeight:1 }}
+                                title="Edit"
+                              ><Pencil size={12}/></button>
+                              <button
+                                onClick={e => { e.stopPropagation(); removeCustomApp(app.app_name); }}
+                                style={{ background:T.red+'33', border:'none', borderRadius:4, color:T.red, padding:'4px 6px', cursor:'pointer', lineHeight:1 }}
+                                title="Remove"
+                              ><X size={12}/></button>
+                            </>)}
                           </div>
-                        )}
-                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'start', marginBottom:12 }}>
-                          <div style={{ fontWeight:600, fontSize:16, paddingRight: app.is_custom ? 24 : 0 }}>{app.app_name}</div>
-                          <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:4 }}>
-                            <Badge color={color}>{i+1}</Badge>
-                            <Badge color={app.is_custom ? T.purple : (
-                              ['prometheus-live','digitalocean-live','azure-devops-live','cloudflare-live','google-analytics-live'].some(s => [app.metrics_source, app.functional_unit_source].includes(s)) ? T.green : T.dim
-                            )}>
-                              {app.is_custom ? <><Pencil size={10} style={{verticalAlign:'middle',marginRight:3}}/>custom</> : (
-                                ['prometheus-live','digitalocean-live','azure-devops-live','cloudflare-live','google-analytics-live'].some(s => [app.metrics_source, app.functional_unit_source].includes(s)) ? <><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>live metrics</> : <><FileText size={10} style={{verticalAlign:'middle',marginRight:3}}/>static metrics</>
-                              )}
-                            </Badge>
-                            {app.grid_source && app.grid_source !== 'static-fallback' && (
-                              <Badge color={T.blue}><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>{app.grid_source.startsWith('eia') ? 'eia grid' : app.grid_source}</Badge>
+                        </div>
+                        {/* Badges row - left aligned */}
+                        <div style={{ display:'flex', gap:4, marginBottom:12, flexWrap:'wrap' }}>
+                          <Badge color={app.is_custom ? T.purple : (
+                            ['prometheus-live','digitalocean-live','azure-devops-live','cloudflare-live','google-analytics-live'].some(s => [app.metrics_source, app.functional_unit_source].includes(s)) ? T.green : T.dim
+                          )}>
+                            {app.is_custom ? <><Pencil size={10} style={{verticalAlign:'middle',marginRight:3}}/>custom</> : (
+                              ['prometheus-live','digitalocean-live','azure-devops-live','cloudflare-live','google-analytics-live'].some(s => [app.metrics_source, app.functional_unit_source].includes(s)) ? <><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>live metrics</> : <><FileText size={10} style={{verticalAlign:'middle',marginRight:3}}/>static metrics</>
                             )}
-                          </div>
+                          </Badge>
+                          {app.grid_source && app.grid_source !== 'static-fallback' && (
+                            <Badge color={T.blue}><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>{app.grid_source.startsWith('eia') ? 'eia grid' : app.grid_source}</Badge>
+                          )}
                         </div>
                         <div style={{ fontSize:32, fontWeight:700, color, marginBottom:8 }}>{fmtSCI(app.sci)}</div>
                         <div style={{ fontSize:11, color:T.dim, marginBottom:12 }}>gCO₂eq / {app.functional_unit}</div>
@@ -1207,7 +1350,7 @@ export default function App() {
             <GrowthImpact app={selectedApp} expectedGrowth={selectedApp.expected_growth || 10} />
 
             {/* ADO AGENT DRILL-DOWN — only for AzureDevOps card */}
-            {selectedApp.app_name === 'AzureDevOps' && (
+            {selectedApp.app_name === 'DevOps' && (
               <Card title="Azure DevOps — CI/CD Agent & Pipeline Breakdown"
                     badge={adoDetails ? (adoDetails.source === 'mock' ? 'mock data' : 'live') : adoLoading ? 'loading…' : 'unavailable'}
                     style={{ marginBottom:20 }}>
@@ -1797,17 +1940,26 @@ export default function App() {
                   disabled={!langOptFile || langOptLoading}
                   onClick={analyzeLanguage}
                 >
-                  {langOptLoading ? 'Analyzing...' : 'Analyze Energy Efficiency'}
+                  {langOptLoading
+                    ? (langOptQueuePos != null ? `Queued — position ${langOptQueuePos}` : 'Analyzing...')
+                    : 'Analyze Energy Efficiency'}
                 </button>
                 {langOptFile && (
                   <button
                     className="btn-secondary"
-                    onClick={() => { setLangOptFile(null); setLangOptResult(null); setLangOptError(null); if (langOptInputRef.current) langOptInputRef.current.value = ''; }}
+                    onClick={() => { stopLangOptPolling(); setLangOptFile(null); setLangOptResult(null); setLangOptError(null); setLangOptJobId(null); setLangOptQueuePos(null); setLangOptLoading(false); if (langOptInputRef.current) langOptInputRef.current.value = ''; }}
                   >
                     Clear
                   </button>
                 )}
               </div>
+
+              {langOptJobId && langOptQueuePos != null && (
+                <div style={{ background:`${T.blue}15`, border:`1px solid ${T.blue}40`, borderRadius:6, padding:12, fontSize:13, color:T.blue, marginBottom:12, display:'flex', alignItems:'center', gap:8 }}>
+                  <div style={{ width:14, height:14, borderRadius:'50%', border:`2px solid ${T.blue}`, borderTopColor:'transparent', animation:'spin 0.8s linear infinite', flexShrink:0 }} />
+                  Your request is queued at position {langOptQueuePos}. Processing will begin shortly...
+                </div>
+              )}
 
               {langOptError && (
                 <div style={{ background:`${T.red}20`, border:`1px solid ${T.red}`, borderRadius:6, padding:12, fontSize:13, color:T.red }}>
@@ -1855,11 +2007,17 @@ export default function App() {
                             <span style={{ fontSize:11, color:T.dim, marginLeft:8 }}>lines {fn.start_line}–{fn.end_line}</span>
                           </div>
                           <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                            <span style={{ fontSize:11, color:T.dim }}>{langOptResult.source_language}</span>
-                            <span style={{ color:T.dim }}>→</span>
-                            <Badge color={T.green}>{fn.recommended_language}</Badge>
-                            {fn.energy_savings_percent && (
-                              <Badge color={T.amber}>{fn.energy_savings_percent.toFixed(0)}% saving</Badge>
+                            {fn.recommended_language === 'coming_soon' ? (
+                              <Badge color={T.dim}>Coming soon</Badge>
+                            ) : (
+                              <>
+                                <span style={{ fontSize:11, color:T.dim }}>{langOptResult.source_language}</span>
+                                <span style={{ color:T.dim }}>→</span>
+                                <Badge color={T.green}>{fn.recommended_language}</Badge>
+                                {fn.energy_savings_percent > 0 && (
+                                  <Badge color={T.amber}>{fn.energy_savings_percent.toFixed(0)}% saving</Badge>
+                                )}
+                              </>
                             )}
                           </div>
                         </div>
@@ -1912,6 +2070,16 @@ export default function App() {
 
       </div>
 
+      {confirmClose && (
+        <ConfirmDialog
+          message="You have unsaved changes. If you close without submitting or downloading your config, your data will be lost."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          onConfirm={confirmClosePanel}
+          onCancel={() => setConfirmClose(false)}
+        />
+      )}
+
       {/* ADD YOUR APP SIDE PANEL */}
       {panelOpen && (
         <>
@@ -1927,8 +2095,8 @@ export default function App() {
             {/* panel header */}
             <div style={{ padding:'14px 16px', borderBottom:`1px solid ${T.border}`, background:T.surf2, display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
               <div>
-                <div style={{ fontWeight:700, fontSize:16 }}>Add Your App</div>
-                <div style={{ fontSize:12, color:T.dim, marginTop:2 }}>Changes are session-only — download your config to save.</div>
+                <div style={{ fontWeight:700, fontSize:16 }}>Simulate Your App</div>
+                <div style={{ fontSize:12, color:T.dim, marginTop:2 }}>Configure any app to calculate its SCI score and run growth scenarios.</div>
               </div>
               <button className="btn-secondary" style={{ padding:'6px 8px', lineHeight:0 }} onClick={closePanel}><X size={14}/></button>
             </div>
@@ -2053,7 +2221,7 @@ export default function App() {
                   ))}
                 </div>
                 <label style={{ display:'flex', flexDirection:'column', gap:4, marginTop:12 }}>
-                  <span style={{ fontSize:12, color:T.dim }}>Network Egress (Gbps)</span>
+                  <span style={{ fontSize:12, color:T.dim }}>Outbound data traffic <span style={{ color:T.dim, fontWeight:400 }}>(Gbps — data your app sends to users)</span></span>
                   <input type="number" min={0} step={0.01} value={form.network_egress_gbps} onChange={e => setField('network_egress_gbps', e.target.value)}
                     style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 12px', color:T.text, fontSize:14, outline:'none', width:'100%' }}/>
                 </label>
@@ -2071,6 +2239,7 @@ export default function App() {
                       <option value="api-call">api-call</option>
                       <option value="build">build (CI/CD)</option>
                       <option value="streaming-hour">streaming-hour ★ Scope 3</option>
+                      <option value="listening-hour">listening-hour</option>
                       <option value="transaction">transaction</option>
                       <option value="user-session">user-session</option>
                       <option value="inference">inference (ML)</option>

@@ -59,7 +59,7 @@
     "source": "Uptime Institute 2021 average for enterprise data centers",
     "notes": "Typical on-prem DC efficiency"
   },
-  "regions_available": ["on-premises-datacenter"],
+  "regions_available": ["on-prem-dc"],
   "cost_per_hour_usd": null,
   "notes": "CapEx model - upfront $8,500 purchase + power/cooling costs"
 }

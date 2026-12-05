@@ -1,5 +1,5 @@
 {
-  "app_name": "ExpertVideos",
+  "app_name": "Online Videos",
   "description": "Video streaming platform with live and on-demand content",
   "server_config": {
     "server_type": "gcp-n2-standard-4",

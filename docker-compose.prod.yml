@@ -1,0 +1,57 @@
+services:
+  language-optimizer:
+    build:
+      context: ./services/language-optimizer
+      dockerfile: Dockerfile
+    container_name: sci-language-optimizer
+    env_file: .env.prod
+    volumes:
+      - codebert-models:/app/models/codebert
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: sci-enterprise-backend
+    env_file: .env.prod
+    volumes:
+      - ./data:/app/data:ro
+      - ./ucp-bundle:/app/kubeconfig:ro
+    depends_on:
+      - language-optimizer
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: sci-enterprise-frontend
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: sci-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+volumes:
+  codebert-models:
+  caddy_data:
+  caddy_config:

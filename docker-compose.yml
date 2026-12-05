@@ -80,7 +80,7 @@ services:
     build: ./frontend
     container_name: sci-enterprise-frontend
     ports:
-      - "3000:8080"
+      - "3000:80"
     depends_on:
       - backend
     restart: unless-stopped
