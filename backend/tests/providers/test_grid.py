@@ -2,12 +2,11 @@
 Tests for providers/grid/ — all grid carbon intensity providers.
 All HTTP calls are mocked; no network required.
 """
-import time
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from providers.grid.base import _static_intensity, GridIntensityProvider, GridIntensityResult
+from providers.grid.base import _static_intensity, GridIntensityProvider
 from providers.grid.static_fallback import StaticFallbackProvider
 from providers.grid.electricity_maps import ElectricityMapsProvider
 from providers.grid.watttime import WattTimeProvider

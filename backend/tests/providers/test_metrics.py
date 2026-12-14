@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from providers.metrics.base import MetricsProvider, MetricsResult
+from providers.metrics.base import MetricsProvider
 from providers.metrics.null import NullMetricsProvider
 from providers.metrics.composite import CompositeMetricsProvider
 from providers.metrics.digitalocean import DigitalOceanMetricsProvider
@@ -158,9 +158,6 @@ class TestDigitalOceanMetricsProvider:
         mem_avail = {"data": {"result": [{"values": [[1000.0, "4294967296"]]}]}}   # 4 GB → 50% used
         bw_data   = {"data": {"result": [{"values": [[1000.0, "1000000"]]}]}}       # 1 Mbps
         droplet   = {"droplet": {"vcpus": 2, "memory": 4096}}                      # 2 vCPU, 4 GB
-        sizes     = {"sizes": [{"slug": "s-2vcpu-2gb", "price_hourly": 0.025}]}
-
-        responses = [cpu_data, droplet, bw_data, mem_total, mem_avail]
 
         def mock_get(url, **kwargs):
             m = MagicMock()

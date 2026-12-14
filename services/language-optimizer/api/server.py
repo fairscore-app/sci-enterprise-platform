@@ -5,7 +5,10 @@ Routing and request/response shaping only. All business logic lives in
 JobManager, JobQueue, and MemoryMonitor.
 """
 from __future__ import annotations
-import os, sys, json, logging
+import os
+import sys
+import json
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,19 +18,19 @@ logging.basicConfig(
     stream=sys.stdout,
 )
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import FileResponse  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from analyzer.ai_analyzer import AIAnalyzer
-from analyzer.ai_provider import AIProvider, AnthropicProvider, OpenAIProvider, OllamaProvider
-from analyzer.local_classifier import get_classifier
+from analyzer.ai_analyzer import AIAnalyzer  # noqa: E402
+from analyzer.ai_provider import AIProvider, AnthropicProvider, OpenAIProvider, OllamaProvider  # noqa: E402
+from analyzer.local_classifier import get_classifier  # noqa: E402
 
-from api.memory_monitor import SystemMemoryMonitor
-from api.job_queue import InMemoryJobQueue
-from api.job_manager import JobManager, QueueFullError
+from api.memory_monitor import SystemMemoryMonitor  # noqa: E402
+from api.job_queue import InMemoryJobQueue  # noqa: E402
+from api.job_manager import JobManager, QueueFullError  # noqa: E402
 
 UI_BUILD = Path(__file__).parent.parent / "ui" / "build"
 
@@ -154,7 +157,8 @@ async def analyze(req: AnalyzeRequest):
     except QueueFullError as e:
         raise HTTPException(503, str(e))
     except Exception as e:
-        import traceback; traceback.print_exc()
+        import traceback  # noqa: E402
+        traceback.print_exc()
         raise HTTPException(500, str(e))
 
     if outcome["immediate"]:

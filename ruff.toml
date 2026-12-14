@@ -1,6 +1,7 @@
 line-length = 120
 exclude = [
     "services/language-optimizer/analyzer/training_data.py",  # Java code embedded in Python strings
+    "services/language-optimizer/new_examples.py",            # multi-language code examples (not Python)
 ]
 
 [lint]

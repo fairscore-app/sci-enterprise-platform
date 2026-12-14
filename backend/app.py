@@ -15,13 +15,16 @@ Architecture:
 
 from __future__ import annotations
 
-import json, os, time, csv, traceback, subprocess, math
-import urllib.parse
+import json
+import os
+import csv
+import traceback
+import subprocess
+import math
+import threading as _threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
-from collections import defaultdict
 
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
@@ -33,11 +36,11 @@ import jwt
 from providers import (
     Providers, build_providers, KubernetesConfig, GridConfig,
     ADOProvider, GA4Provider,
-    CloudflareFunctionalUnitProvider, DigitalOceanMetricsProvider,
-    YouTubeProvider,
+    CloudflareFunctionalUnitProvider, YouTubeProvider,
 )
 from providers.embodied import BoaviztaProvider
 from providers.pricing import LiveCloudPricing
+from sci_core import compute_sci_pipeline
 
 _boavizta = BoaviztaProvider()
 _pricing  = LiveCloudPricing()
@@ -189,12 +192,6 @@ APP_DEPLOYMENTS: dict[str, str] = {
 }
 APP_NAMESPACE = "your-namespace"
 
-# ── SCI constants (IF spec) ───────────────────────────────────────────────────
-from sci_core import (
-    TEADS_X, TEADS_Y, NET_COEFF_KWH_PER_GB, MEM_COEFF_KWH_PER_GB_HR,
-    compute_sci_pipeline,
-)
-
 # ── in-memory cache ───────────────────────────────────────────────────────────
 _servers_cache = {}
 _apps_cache = {}
@@ -237,20 +234,20 @@ def _get_providers() -> Providers:
 def load_all_data():
     """Load servers, apps, regions, network on startup."""
     global _servers_cache, _apps_cache, _regions_cache, _network_cache
-    
+
     print(f"Loading data from: {DATA_DIR}")
     print(f"Data directory exists: {DATA_DIR.exists()}")
-    
+
     if not DATA_DIR.exists():
         print(f"ERROR: Data directory not found at {DATA_DIR}")
         print(f"Current working directory: {Path.cwd()}")
         print(f"__file__ location: {Path(__file__).parent}")
         return
-    
+
     # ── servers ──
     print(f"Loading servers from {SERVERS_DIR}...")
     if not SERVERS_DIR.exists():
-        print(f"WARNING: Servers directory not found")
+        print("WARNING: Servers directory not found")
     else:
         for f in SERVERS_DIR.glob("*.json"):
             with open(f) as fp:
@@ -258,17 +255,17 @@ def load_all_data():
                 # Cache by both instance_type AND filename (without .json)
                 instance_type = data.get("instance_type") or data.get("name")
                 filename_key = f.stem  # e.g., "aws-m5-2xlarge"
-                
+
                 _servers_cache[instance_type] = data
                 if filename_key != instance_type:
                     _servers_cache[filename_key] = data  # Also cache by filename
-                
+
                 print(f"  Loaded server: {instance_type} (also as {filename_key})")
-    
+
     # ── apps ──
     print(f"Loading apps from {APPS_DIR}...")
     if not APPS_DIR.exists():
-        print(f"WARNING: Apps directory not found")
+        print("WARNING: Apps directory not found")
     else:
         for app_dir in APPS_DIR.iterdir():
             if not app_dir.is_dir():
@@ -276,23 +273,23 @@ def load_all_data():
             app_name = app_dir.name
             config_file = app_dir / "config.json"
             metrics_file = app_dir / "metrics-hourly.csv"
-            
+
             if not config_file.exists():
                 print(f"  Skipping {app_name} - no config.json")
                 continue
-            
+
             with open(config_file) as fp:
                 config = json.load(fp)
-            
+
             metrics = []
             if metrics_file.exists():
                 with open(metrics_file) as fp:
                     reader = csv.DictReader(fp)
                     metrics = list(reader)
-            
+
             _apps_cache[app_name] = {"config": config, "metrics": metrics}
             print(f"  Loaded app: {app_name} ({len(metrics)} hourly metrics)")
-    
+
     # ── regions ──
     print(f"Loading regions from {REGIONS_FILE}...")
     if REGIONS_FILE.exists():
@@ -301,31 +298,30 @@ def load_all_data():
             _regions_cache = data.get("regions", [])
             print(f"  Loaded {len(_regions_cache)} regions")
     else:
-        print(f"WARNING: Regions file not found")
-    
+        print("WARNING: Regions file not found")
+
     # ── network ──
     net_file = NETWORK_DIR / "common-network-devices.json"
     print(f"Loading network from {net_file}...")
     if net_file.exists():
         with open(net_file) as fp:
             _network_cache = json.load(fp)
-            print(f"  Loaded network infrastructure data")
+            print("  Loaded network infrastructure data")
     else:
-        print(f"WARNING: Network file not found")
-    
-    print(f"\n=== DATA LOAD SUMMARY ===")
+        print("WARNING: Network file not found")
+
+    print("\n=== DATA LOAD SUMMARY ===")
     print(f"Servers: {len(_servers_cache)}")
     print(f"Apps: {len(_apps_cache)}")
     print(f"Regions: {len(_regions_cache)}")
     print(f"Network: {'loaded' if _network_cache else 'missing'}")
-    print(f"=========================\n")
+    print("=========================\n")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 
-from sci_core import _lerp  # re-exported for callers within this module
 
 
 def _exec_prometheus_query(promql: str) -> dict | None:
@@ -481,7 +477,7 @@ def _geolocate_ip(ip: str) -> dict | None:
     except ValueError:
         return None
     try:
-        r = requests.get(
+        r = http.get(
             f"http://ip-api.com/json/{ip}",
             params={"fields": "status,countryCode,lat,lon"},
             timeout=3,
@@ -548,7 +544,6 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
 
     app_data = _apps_cache[app_name]
     config = app_data["config"]
-    metrics = app_data["metrics"]
 
     # ── live metrics override ─────────────────────────────────────────────────
     live = None
@@ -575,7 +570,6 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     avg_cpu    = live["cpu_utilization_percent"]    if live else config["average_usage"]["cpu_utilization_percent"]
     avg_mem    = live["memory_utilization_percent"] if live else config["average_usage"]["memory_utilization_percent"]
     _net_gbps  = live["network_egress_gbps"]        if live else config["average_usage"].get("network_egress_gbps", 0)
-    avg_net_gb = _net_gbps * duration_hours * 3600
 
     # Live server count override (e.g. from DO droplet API, Kubernetes replicas)
     if live and live.get("server_count") is not None:
@@ -588,11 +582,11 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     vcpus_total = server["specifications"]["vcpus_total"]
     tdp = server["specifications"]["cpu_tdp_watts"]
     pue = server["pue"]["value"]
-    
+
     # ── embodied carbon ───────────────────────────────────────────────────────
     emb_total = server["embodied_carbon"]["allocated_share_gco2e"]
     lifespan_s = server["lifespan"]["seconds"]
-    
+
     # ── grid intensity ────────────────────────────────────────────────────────
     region_info = next((r for r in _regions_cache if r["name"] == region_name), None)
     if not region_info:
@@ -652,14 +646,14 @@ def calculate_sci_for_app(app_name: str, duration_hours: float = 1.0,
     carbon_op_total  = _pipe["carbon_operational_gco2e"]
     carbon_emb_total = _pipe["carbon_embodied_gco2e"]
     energy_total     = _pipe["total_energy_kwh"]
-    
+
     # ── cost estimate ─────────────────────────────────────────────────────────
     cost_per_hr = server.get("cost_per_hour_usd")
     if cost_per_hr:
         cost_total = cost_per_hr * server_count * duration_hours
     else:
         cost_total = None
-    
+
     return {
         "app_name": config.get("app_name", app_name),
         "sci": round(sci, 8),
@@ -723,7 +717,7 @@ def _get_boavizta_embodied(server_type: str) -> tuple[float, int, str]:
 
 def _cacri_r_score(
     L0: float, beta: float, years_post_support: float,
-    I: float, r: float,
+    I: float, r: float,  # noqa: E741
     t_detect_min: float, t_restore_min: float, t_max_min: float,
 ) -> float:
     """
@@ -866,16 +860,16 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
     for region in _regions_cache:
         if region["name"] == current_region:
             continue
-        
+
         # check if server type is available in this region
         server_obj = _servers_cache.get(current_server)
         if not server_obj:
             continue
-        
+
         avail_regions = server_obj.get("regions_available", [])
         if region["name"] not in avail_regions:
             continue
-        
+
         # use cached live intensity for destination — never blocks on API call
         # cache is populated by current-region lookups; static fallback if not yet cached
         _p = _get_providers()
@@ -895,20 +889,20 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
             dest_grid = {"intensity_gco2_kwh": _dest_fallback, "source": "static-fallback"}
         new_intensity = dest_grid["intensity_gco2_kwh"]
         old_intensity = current_sci["grid_intensity_gco2_kwh"]
-        
+
         if new_intensity >= old_intensity:
             continue  # no improvement
-        
+
         # recalculate operational carbon
         energy = current_sci["total_energy_kwh"]
         new_carbon_op = energy * new_intensity
         new_carbon_total = new_carbon_op + current_sci["carbon_embodied_gco2e"]
-        
+
         carbon_reduction_pct = ((current_carbon - new_carbon_total) / current_carbon) * 100
-        
+
         if carbon_reduction_pct < 5:  # threshold
             continue
-        
+
         # cost delta — look up price in destination region vs current region
         cur_price  = _pricing.get_price(current_server)
         dest_price = _pricing.get_price_for_region(current_server, region["name"])
@@ -942,7 +936,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
             "compliance_warnings": compliance_warnings,
             **cost_delta,
         })
-    
+
     # ────────────────────────────────────────────────────────────────────────
     #  2. SERVER RIGHT-SIZING
     # ────────────────────────────────────────────────────────────────────────
@@ -957,21 +951,21 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 continue
             if server_name == current_server:
                 continue
-            
+
             # check if smaller
             if server_obj["specifications"]["vcpus"] >= _servers_cache[current_server]["specifications"]["vcpus"]:
                 continue
-            
+
             # rough estimate: proportional carbon reduction
             vcpu_ratio = server_obj["specifications"]["vcpus"] / _servers_cache[current_server]["specifications"]["vcpus"]
             estimated_carbon = current_carbon * vcpu_ratio * 0.85  # assume 15% efficiency gain
-            
+
             carbon_reduction = current_carbon - estimated_carbon
             carbon_reduction_pct = (carbon_reduction / current_carbon) * 100
-            
+
             if carbon_reduction_pct < 10:
                 continue
-            
+
             # Use live pricing cache; fall back to static JSON value
             cur_cost_per_hr = (
                 _pricing.get_price(current_server)
@@ -1056,7 +1050,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 "cost_savings_per_year_usd":  round(current_cost / current_replicas * (current_replicas - recommended_replicas) * 730 * 12, 2),
             } if current_cost else {}),
         })
-    
+
     # ────────────────────────────────────────────────────────────────────────
     #  3. CLOUD MIGRATION — On-Premises → All cloud providers
     #  Uses geographically equivalent regions (same area as on-prem) so we
@@ -1479,7 +1473,7 @@ def verify_human():
         return jsonify({"success": False, "error": "Missing token"}), 400
 
     try:
-        resp = requests.post(
+        resp = http.post(
             "https://challenges.cloudflare.com/turnstile/v0/siteverify",
             data={
                 "secret":   CLOUDFLARE_TURNSTILE_SECRET,
@@ -1653,10 +1647,10 @@ def get_all_sci():
             }
             for fut in as_completed(futures):
                 results.append(fut.result())
-        
+
         # sort by SCI score
         results.sort(key=lambda x: x["sci"])
-        
+
         return jsonify({"applications": results})
     except Exception as e:
         traceback.print_exc()
@@ -1784,7 +1778,6 @@ def custom_sci():
 
         # ── SCI pipeline (same math as calculate_sci_for_app) ─────────────────
         dur_h  = 1.0
-        dur_s  = 3600.0
 
         # Embodied carbon: Boavizta (cloud) → inline_specs value → cached server value
         if inline_specs:
@@ -2049,7 +2042,7 @@ def compare_all():
                 "source": grid["source"],
                 "renewable_percent": region["renewable_percent"],
             })
-        
+
         return jsonify({
             "applications": results,
             "regions": region_intensities,
@@ -2081,9 +2074,9 @@ if DATA_DIR.exists():
     except Exception as e:
         print(f"  Error listing: {e}")
 else:
-    print(f"\n⚠️  WARNING: Data directory not found!")
+    print("\n⚠️  WARNING: Data directory not found!")
     print(f"   Looking for: {DATA_DIR}")
-    print(f"   Make sure Docker volume is mounted correctly")
+    print("   Make sure Docker volume is mounted correctly")
 
 @app.route("/api/pricing")
 def pricing_status():
@@ -2123,7 +2116,6 @@ print("="*60 + "\n")
 
 # Pre-warm slow caches in the background so the first live-mode request
 # responds immediately instead of waiting 30-60 s for cold ADO + GA4 data.
-import threading as _threading
 
 _prewarm_done = False
 
@@ -2156,5 +2148,5 @@ _threading.Thread(target=_prewarm_pricing, daemon=True).start()
 
 
 if __name__ == "__main__":
-    print(f"Starting Flask development server on http://0.0.0.0:5000")
+    print("Starting Flask development server on http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, debug=False)

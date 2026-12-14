@@ -9,7 +9,10 @@ Usage:
     pip install scikit-learn numpy torch transformers sentencepiece tokenizers
     python scripts/train_classifier.py
 """
-import os, sys, pickle, logging
+import os
+import sys
+import pickle
+import logging
 from pathlib import Path
 from collections import defaultdict
 
@@ -27,13 +30,14 @@ def main():
     log.info("=" * 60)
 
     try:
-        import sklearn, numpy as np
+        import sklearn  # noqa: F401
+        import numpy as np
     except ImportError as e:
         log.error(f"Missing: {e}. Run: pip install scikit-learn numpy")
         sys.exit(1)
 
     try:
-        import torch
+        import torch  # noqa: F401
         from transformers import AutoTokenizer, AutoModel  # noqa: F401
     except ImportError as e:
         log.error(f"Missing: {e}. Run: pip install torch transformers sentencepiece tokenizers")
@@ -85,7 +89,8 @@ def main():
     cat_c, cat_t = defaultdict(int), defaultdict(int)
     for true, pred in zip(y, y_pred):
         cat_t[true] += 1
-        if true == pred: cat_c[true] += 1
+        if true == pred:
+            cat_c[true] += 1
     for cat in sorted(set(y)):
         log.info(f"  {cat:20s}: {cat_c[cat]/cat_t[cat]:.0%} ({cat_c[cat]}/{cat_t[cat]})")
 

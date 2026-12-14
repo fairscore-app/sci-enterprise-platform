@@ -2,7 +2,6 @@
 Shared pytest fixtures for all provider tests.
 All fixtures mock external I/O so tests run offline and fast.
 """
-import pytest
 
 
 # ── Reusable API response builders ────────────────────────────────────────────

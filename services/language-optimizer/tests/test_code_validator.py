@@ -5,7 +5,6 @@ Pure string transforms (_fix_common_rust_issues, _fix_common_c_issues,
 _strip_fences) need no mocking. validate_and_fix is tested with a mocked
 _compile so no compiler needs to be present.
 """
-import pytest
 from unittest.mock import patch, MagicMock
 
 from analyzer.code_validator import (
@@ -13,7 +12,6 @@ from analyzer.code_validator import (
     _fix_common_c_issues,
     _strip_fences,
     validate_and_fix,
-    ValidationResult,
     MAX_RETRIES,
 )
 

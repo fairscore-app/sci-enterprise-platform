@@ -36,7 +36,7 @@ class TestHealth:
         assert r.status_code == 200
 
     def test_body_has_status_ok(self, client):
-        data = r = client.get("/api/health").get_json()
+        data = client.get("/api/health").get_json()
         assert data["status"] == "ok"
 
     def test_body_has_ts(self, client):
@@ -57,7 +57,6 @@ class TestApps:
 
     def test_all_6_apps_present(self, client):
         data = client.get("/api/apps").get_json()
-        names = {a["app_name"] for a in data["apps"]}
         # We have 6 app folders — verify 6 apps are loaded
         assert len(data["apps"]) == 6
 

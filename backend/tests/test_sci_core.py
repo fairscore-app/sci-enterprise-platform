@@ -4,7 +4,7 @@ Covers the TEADS curve, energy components, embodied carbon,
 and the SCI = (E × I + M) / R formula.
 """
 import pytest
-from sci_core import _lerp, compute_sci_pipeline, TEADS_X, TEADS_Y, NET_COEFF_KWH_PER_GB, MEM_COEFF_KWH_PER_GB_HR
+from sci_core import _lerp, compute_sci_pipeline, TEADS_X, TEADS_Y, NET_COEFF_KWH_PER_GB
 
 
 # ── _lerp ─────────────────────────────────────────────────────────────────────

@@ -52,11 +52,11 @@ run_suite "Language Optimizer — pytest (151 tests)" \
 
 run_suite "Backend — ruff" \
     docker run --rm -v "${REPO_ROOT}:/workspace" python:3.12-slim \
-        sh -c "pip install ruff -q && ruff check /workspace/backend/ --config /workspace/ruff.toml"
+        sh -c "pip install ruff -q && ruff check /workspace/backend/"
 
 run_suite "Language Optimizer — ruff" \
     docker run --rm -v "${REPO_ROOT}:/workspace" python:3.12-slim \
-        sh -c "pip install ruff -q && ruff check /workspace/services/language-optimizer/ --config /workspace/ruff.toml"
+        sh -c "pip install ruff -q && ruff check /workspace/services/language-optimizer/"
 
 # ── Bandit — Python security scan ─────────────────────────────────────────────
 

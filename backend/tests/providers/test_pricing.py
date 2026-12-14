@@ -88,7 +88,7 @@ class TestLiveCloudPricing:
              patch.object(p, "_fetch_do",    return_value=do_prices), \
              patch.object(p, "_fetch_gcp",   return_value={}), \
              patch.object(p, "_fetch_aws",   return_value={}):
-            result = p.refresh()
+            p.refresh()
 
         assert p.get_price("azure-d2s-v3") == 0.099
         assert p.get_price("do-basic-2vcpu") == 0.026

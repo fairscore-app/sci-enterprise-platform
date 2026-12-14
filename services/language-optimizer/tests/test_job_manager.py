@@ -9,7 +9,7 @@ import time
 import pytest
 from unittest.mock import MagicMock
 
-from api.job_queue import InMemoryJobQueue, JobStatus
+from api.job_queue import InMemoryJobQueue
 from api.memory_monitor import MemoryMonitor
 from api.job_manager import JobManager, QueueFullError
 

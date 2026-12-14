@@ -13,9 +13,9 @@ from datetime import datetime, timedelta, timezone
 
 import requests as http
 
-_DO_DROPLET_ID = os.environ.get("DO_DROPLET_ID", "")
-
 from .base import MetricsProvider, MetricsResult
+
+_DO_DROPLET_ID = os.environ.get("DO_DROPLET_ID", "")
 
 
 class DigitalOceanMetricsProvider(MetricsProvider):
