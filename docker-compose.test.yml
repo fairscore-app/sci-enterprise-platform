@@ -1,0 +1,12 @@
+# Test-mode overrides — merged on top of docker-compose.yml by scripts/run-tests.sh and CI.
+# Never used in production. Overrides the language-optimizer entrypoint so pytest runs
+# instead of uvicorn, and disables CodeBERT (no trained model needed).
+services:
+  language-optimizer:
+    entrypoint: []
+    command: ["python", "-m", "pytest", "/app/tests", "-v", "--tb=short"]
+    environment:
+      - ENABLE_TIER2=false
+      - CODEBERT_DIR=/app/models/codebert
+      - ANTHROPIC_API_KEY=
+      - OPENAI_API_KEY=
