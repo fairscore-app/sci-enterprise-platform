@@ -49,7 +49,7 @@ def _ensure_codebert() -> bool:
     if _codebert_ok:
         return True
     try:
-        import torch
+        import torch  # noqa: F401
         from transformers import AutoTokenizer, AutoModel
         log.info("[CodeBERT] Loading from %s ...", MODEL_DIR)
         _tokenizer   = AutoTokenizer.from_pretrained(
@@ -91,7 +91,7 @@ class LocalClassifier:
 
     def _load(self):
         try:
-            import sklearn
+            import sklearn  # noqa: F401
             if CLASSIFIER_PATH.exists():
                 log.info("[LocalClassifier] Loading SLE17 classifier...")
                 with open(CLASSIFIER_PATH, "rb") as f:

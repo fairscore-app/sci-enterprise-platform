@@ -62,8 +62,8 @@ jobs:
 
       - name: pip-audit — dependency CVE scan
         run: |
-          pip install --quiet pip-audit
-          pip-audit -r backend/requirements.txt
+          docker run --rm --entrypoint "" ${{ env.IMAGE_BACKEND }}:test \
+            sh -c "pip install --quiet pip-audit && pip-audit -r /app/requirements.txt"
 
       - name: Ruff — lint
         run: |
@@ -128,8 +128,8 @@ jobs:
 
       - name: pip-audit — dependency CVE scan
         run: |
-          pip install --quiet pip-audit
-          pip-audit -r services/language-optimizer/requirements.txt
+          docker run --rm --entrypoint "" ${{ env.IMAGE_LO }}:test \
+            sh -c "pip install --quiet pip-audit && pip-audit -r /app/requirements.txt"
 
       - name: Ruff — lint
         run: |
