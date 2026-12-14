@@ -15,6 +15,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app.py .
 COPY backend/sci_core.py .
 COPY backend/providers/ ./providers/
+COPY backend/tests/ ./tests/
+COPY backend/pytest.ini .
 COPY backend/gunicorn.conf.py .
 
 EXPOSE 5000

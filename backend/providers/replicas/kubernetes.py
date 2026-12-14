@@ -1,12 +1,7 @@
 """
-providers/replicas.py
-=====================
-Live Kubernetes replica count implementations.
-
-Concrete classes
-----------------
-  KubernetesProvider   — queries the K8s API via kubectl for ready replica count
-  NullReplicaProvider  — always returns None (uses static config count)
+providers/replicas/kubernetes.py
+=================================
+KubernetesProvider — live replica count via kubectl get deployment.
 """
 from __future__ import annotations
 
@@ -27,7 +22,7 @@ class KubernetesProvider(ReplicaProvider):
         self,
         kubectl_path:    str,
         kubeconfig:      str,
-        deployments:     dict[str, str],   # app_name → deployment name
+        deployments:     dict[str, str],
         namespace:       str,
         cache_ttl:       int = 300,
     ) -> None:
@@ -36,7 +31,10 @@ class KubernetesProvider(ReplicaProvider):
         self._deployments = deployments
         self._namespace   = namespace
         self._cache_ttl   = cache_ttl
-        self._cache: dict[str, tuple[int, float]] = {}   # app_name → (count, ts)
+        self._cache: dict[str, tuple[int, float]] = {}
+
+    def health_check(self) -> bool:
+        return bool(self._kubeconfig)
 
     def get_replica_count(self, app_name: str) -> int | None:
         if not self._kubeconfig or app_name not in self._deployments:
@@ -61,11 +59,4 @@ class KubernetesProvider(ReplicaProvider):
                 return count
         except Exception as exc:
             print(f"[replicas] failed to get replica count for {app_name}: {exc}", flush=True)
-        return None
-
-
-class NullReplicaProvider(ReplicaProvider):
-    """Always returns None — the SCI engine falls back to the static config count."""
-
-    def get_replica_count(self, app_name: str) -> int | None:
         return None

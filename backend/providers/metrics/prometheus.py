@@ -1,12 +1,7 @@
 """
-providers/metrics.py
-====================
-Application CPU / memory / network metrics implementations.
-
-Concrete classes
-----------------
-  PrometheusProvider  — live metrics via kubectl exec into MKE ucp-metrics pod
-  NullMetricsProvider — always returns None (disables live metrics)
+providers/metrics/prometheus.py
+================================
+PrometheusProvider — live metrics via kubectl exec into the MKE ucp-metrics pod.
 """
 from __future__ import annotations
 
@@ -36,7 +31,7 @@ class PrometheusProvider(MetricsProvider):
         kubectl_path:        str,
         kubeconfig:          str,
         pod_prefix:          str,
-        pod_patterns:        dict[str, str],   # app_name → pod name prefix
+        pod_patterns:        dict[str, str],
         app_namespace:       str,
         prometheus_namespace: str              = "kube-system",
         prometheus_url:      str               = "https://localhost:9090",
@@ -64,11 +59,12 @@ class PrometheusProvider(MetricsProvider):
         self._resolved_pod:    str | None = None
         self._resolved_pod_ts: float      = 0.0
 
-    # ── MetricsProvider interface ─────────────────────────────────────────────
-
     @property
     def source_label(self) -> str:
         return "prometheus-live"
+
+    def health_check(self) -> bool:
+        return bool(self._kubeconfig)
 
     def get_metrics(self, app_name: str) -> MetricsResult | None:
         if not self._kubeconfig or app_name not in self._pod_patterns:
@@ -97,8 +93,6 @@ class PrometheusProvider(MetricsProvider):
             "source":                     self.source_label,
             "timestamp":                  datetime.now(timezone.utc).isoformat(),
         }
-
-    # ── pod discovery ─────────────────────────────────────────────────────────
 
     def resolve_pod(self) -> str | None:
         if self._resolved_pod and (time.time() - self._resolved_pod_ts) < self._pod_ttl:
@@ -130,8 +124,6 @@ class PrometheusProvider(MetricsProvider):
         except Exception as exc:
             print(f"[prometheus] pod discovery error: {exc}", flush=True)
             return None
-
-    # ── low-level query helpers ───────────────────────────────────────────────
 
     def _query(self, promql: str) -> list:
         pod = self.resolve_pod()
@@ -171,14 +163,3 @@ class PrometheusProvider(MetricsProvider):
             return float(results[0]["value"][1])
         except (IndexError, KeyError, ValueError):
             return None
-
-
-class NullMetricsProvider(MetricsProvider):
-    """Always returns None — effectively disables live metrics (uses static config)."""
-
-    @property
-    def source_label(self) -> str:
-        return "static-config"
-
-    def get_metrics(self, app_name: str) -> MetricsResult | None:
-        return None

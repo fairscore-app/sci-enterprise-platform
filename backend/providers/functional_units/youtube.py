@@ -1,10 +1,10 @@
 """
-providers/youtube.py
-====================
+providers/functional_units/youtube.py
+======================================
 YouTubeProvider — functional unit counts from YouTube Data API v3.
 
 Returns streaming-hours per hour for apps with a youtube_channel_id in
-their config.json.  Uses the public Data API (API key only, no OAuth needed).
+their config.json. Uses the public Data API (API key only, no OAuth needed).
 
 Methodology
 -----------
@@ -19,11 +19,10 @@ The YouTube Analytics API (OAuth) would give exact windowed views.
 
 Config fields (in app's config.json)
 -------------------------------------
-  youtube_channel_id              — UC... channel identifier (required)
-  youtube_avg_watch_duration_hours — kWh coefficient anchor: average minutes
-                                     a viewer watches per session, expressed
-                                     in hours.  Default: 0.25 (15 min).
-                                     Used to convert raw views → streaming-hours.
+  youtube_channel_id               — UC... channel identifier (required)
+  youtube_avg_watch_duration_hours — average minutes a viewer watches per
+                                     session, expressed in hours.
+                                     Default: 0.25 (15 min).
 """
 from __future__ import annotations
 
@@ -39,7 +38,7 @@ _DATA_API = "https://www.googleapis.com/youtube/v3"
 class YouTubeProvider(FunctionalUnitProvider):
     """
     Returns streaming-hours/hr for apps that have youtube_channel_id set.
-    Returns None for all other apps — falls through to ConfigEstimateProvider.
+    Returns None for all other apps — falls through to ConfigFallbackProvider.
     """
 
     def __init__(self, api_key: str, cache_ttl: int = 3600) -> None:
@@ -50,6 +49,9 @@ class YouTubeProvider(FunctionalUnitProvider):
     @property
     def source_label(self) -> str:
         return "youtube-data-api"
+
+    def health_check(self) -> bool:
+        return bool(self._key)
 
     def get_units_per_hour(self, app_name: str, config: dict) -> float | None:
         if not self._key:
@@ -71,7 +73,6 @@ class YouTubeProvider(FunctionalUnitProvider):
             if views is None:
                 return None
 
-            # views / 28d window → views/hr; then × avg watch duration → streaming-hr/hr
             streaming_hours_per_hr = (views * avg_watch_h) / (28 * 24)
             self._cache[app_name] = (streaming_hours_per_hr, time.time())
             print(
@@ -85,17 +86,10 @@ class YouTubeProvider(FunctionalUnitProvider):
             print(f"[youtube] {app_name} failed: {exc}", flush=True)
             return None
 
-    # ── internals ────────────────────────────────────────────────────────────────
-
     def _get_uploads_playlist_id(self, channel_id: str) -> str | None:
-        """Return the uploads playlist ID for a channel."""
         r = http.get(
             f"{_DATA_API}/channels",
-            params={
-                "part":  "contentDetails",
-                "id":    channel_id,
-                "key":   self._key,
-            },
+            params={"part": "contentDetails", "id": channel_id, "key": self._key},
             timeout=8,
         )
         r.raise_for_status()
@@ -106,15 +100,10 @@ class YouTubeProvider(FunctionalUnitProvider):
         return items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
 
     def _fetch_recent_views(self, channel_id: str) -> float | None:
-        """
-        Fetch the 50 most recent videos from the channel and sum their view counts.
-        Returns None if the channel is inaccessible.
-        """
         playlist_id = self._get_uploads_playlist_id(channel_id)
         if not playlist_id:
             return None
 
-        # get most recent 50 video IDs from uploads playlist
         r = http.get(
             f"{_DATA_API}/playlistItems",
             params={
@@ -135,19 +124,13 @@ class YouTubeProvider(FunctionalUnitProvider):
             print(f"[youtube] no videos found for channel {channel_id}", flush=True)
             return 0.0
 
-        # fetch view counts
         r2 = http.get(
             f"{_DATA_API}/videos",
-            params={
-                "part": "statistics",
-                "id":   ",".join(video_ids),
-                "key":  self._key,
-            },
+            params={"part": "statistics", "id": ",".join(video_ids), "key": self._key},
             timeout=8,
         )
         r2.raise_for_status()
-        total_views = sum(
+        return sum(
             float(item.get("statistics", {}).get("viewCount", 0))
             for item in r2.json().get("items", [])
         )
-        return total_views

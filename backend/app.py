@@ -31,13 +31,16 @@ import requests as http
 import jwt
 
 from providers import (
-    Providers, build_providers,
+    Providers, build_providers, KubernetesConfig, GridConfig,
     ADOProvider, GA4Provider,
     CloudflareFunctionalUnitProvider, DigitalOceanMetricsProvider,
     YouTubeProvider,
 )
-from providers.boavizta import get_embodied_carbon_gco2e
-import providers.pricing as _pricing
+from providers.embodied import BoaviztaProvider
+from providers.pricing import LiveCloudPricing
+
+_boavizta = BoaviztaProvider()
+_pricing  = LiveCloudPricing()
 
 # ── app ───────────────────────────────────────────────────────────────────────
 app  = Flask(__name__)
@@ -208,17 +211,22 @@ def _get_providers() -> Providers:
     if _providers is None:
         apps_configs = {name: data["config"] for name, data in _apps_cache.items()}
         _providers = build_providers(
-            pod_patterns    = APP_POD_PATTERNS,
-            app_deployments = APP_DEPLOYMENTS,
-            app_namespace   = APP_NAMESPACE,
+            kubernetes = KubernetesConfig(
+                pod_patterns    = APP_POD_PATTERNS,
+                app_deployments = APP_DEPLOYMENTS,
+                app_namespace   = APP_NAMESPACE,
+            ),
+            grid = GridConfig(
+                provider = GRID_PROVIDER,
+                em_token = EM_TOKEN,
+                wt_user  = WT_USER,
+                wt_pass  = WT_PASS,
+                eia_key  = EIA_API_KEY,
+            ),
             cf_api_token    = CF_API_TOKEN,
             do_api_token    = DO_API_TOKEN,
             youtube_api_key = YOUTUBE_API_KEY,
             apps_configs    = apps_configs,
-            eia_api_key     = EIA_API_KEY,
-            em_token        = EM_TOKEN,
-            wt_user         = WT_USER,
-            wt_pass         = WT_PASS,
         )
     return _providers
 
@@ -1640,7 +1648,7 @@ def get_all_sci():
         results = []
         with ThreadPoolExecutor(max_workers=8) as pool:
             futures = {
-                pool.submit(calculate_sci_for_app, name, use_live, GRID_PROVIDER): name
+                pool.submit(calculate_sci_for_app, name, 1.0, use_live, GRID_PROVIDER): name
                 for name in _apps_cache.keys()
             }
             for fut in as_completed(futures):
@@ -1785,7 +1793,7 @@ def custom_sci():
             emb_total  = float(user_emb) if user_emb else 500_000.0
             emb_source = "user-input" if user_emb else "default-estimate"
         else:
-            boavizta_emb = get_embodied_carbon_gco2e(
+            boavizta_emb = _boavizta.get_embodied_carbon(
                 provider                = provider,
                 instance_type           = instance_type_key,
                 cpu_utilization_percent = avg_cpu,
