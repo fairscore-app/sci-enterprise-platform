@@ -1,4 +1,7 @@
 line-length = 120
+exclude = [
+    "services/language-optimizer/analyzer/training_data.py",  # Java code embedded in Python strings
+]
 
 [lint]
 # E = pycodestyle errors, F = pyflakes, W = pycodestyle warnings

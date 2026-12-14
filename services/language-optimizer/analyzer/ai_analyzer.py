@@ -6,7 +6,8 @@ Calls Claude API to:
 3. Map each to the best language per SLE'17 paper
 4. Generate the rewritten code in the target language
 """
-import json, re, logging
+import re
+import logging
 from dataclasses import dataclass, field
 from typing import List, Optional
 from analyzer.ai_provider import AIProvider
@@ -448,10 +449,14 @@ class AIAnalyzer:
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
         if ext in _EXT_MAP:
             return _EXT_MAP[ext]
-        if "def " in code and "import " in code:      return "python"
-        if "public class" in code or "void " in code: return "java"
-        if "function " in code or "const " in code:   return "javascript"
-        if "def " in code and "end" in code:           return "ruby"
+        if "def " in code and "import " in code:
+            return "python"
+        if "public class" in code or "void " in code:
+            return "java"
+        if "function " in code or "const " in code:
+            return "javascript"
+        if "def " in code and "end" in code:
+            return "ruby"
         return "python"
 
     @staticmethod

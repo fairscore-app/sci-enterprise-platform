@@ -8,7 +8,9 @@ classifies into SLE'17 categories using a trained RBF-SVM.
 Model weights are loaded from CODEBERT_DIR (volume-mounted in Docker).
 The SVM pickle is produced by scripts/train_classifier.py.
 """
-import os, logging, pickle
+import os
+import logging
+import pickle
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
