@@ -21,6 +21,7 @@ ENV PATH="/root/.cargo/bin:$PATH"
 ENV TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1
 
 COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade setuptools wheel
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r requirements.txt
 
