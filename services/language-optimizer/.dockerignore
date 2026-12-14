@@ -1,0 +1,24 @@
+# Secrets — never bake into images
+.env
+.env.*
+!.env.example
+*.env
+
+# Models — large, volume-mounted at runtime (not baked into image)
+models/
+
+# UI build artifacts (served separately or via volume)
+ui/node_modules/
+ui/build/
+
+# Dev artifacts
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.log
+
+# Docs / tooling
+*.md
+Dockerfile
+.dockerignore
