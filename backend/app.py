@@ -2008,9 +2008,17 @@ def compare_all():
     try:
         app_names = list(_apps_cache.keys())
 
+        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+        if client_ip and "," in client_ip:
+            client_ip = client_ip.split(",")[0].strip()
+
         def _calc_one(name):
             sci = calculate_sci_for_app(name, use_live_metrics=use_live, grid_source=grid_source)
             recs = generate_optimization_recommendations(name, sci)
+            app_config = (_apps_cache.get(name) or {}).get("config", {})
+            scope3 = _calc_scope3_downstream(app_config, sci.get("functional_unit_count", 0), client_ip)
+            if scope3:
+                sci.update(scope3)
             return {"app": sci, "recommendations": recs}
 
         results = []
