@@ -4,7 +4,7 @@ flask-limiter==3.5.0
 gunicorn==22.0.0
 gevent==24.2.1
 requests==2.33.0
-google-analytics-data>=0.18.5
+google-analytics-data>=0.23.3
 PyJWT==2.15.0
 boto3==1.35.0
 protobuf>=5.29.6
