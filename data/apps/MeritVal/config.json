@@ -41,9 +41,9 @@
     "data_residency": ["US"]
   },
   "baseline": {
-    "sci": 0.00555172,
-    "carbon_gco2e": 2.0874,
+    "sci": 0.01094033,
+    "carbon_gco2e": 2.0568,
     "functional_unit_count": 188.0,
-    "timestamp": "2026-12-03"
+    "timestamp": "2026-12-14"
   }
 }

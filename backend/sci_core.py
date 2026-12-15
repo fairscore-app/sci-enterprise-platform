@@ -63,11 +63,10 @@ def compute_sci_pipeline(
     # 6. Embodied carbon (time-allocated share)
     carbon_emb = emb_total * (dur_s / max(lifespan_s, 1))
 
-    # 7. SCI
+    # 7. SCI — total system carbon (all servers) / functional units per GSF spec
     carbon = carbon_op + carbon_emb
-    sci    = carbon / max(fu_count, 1)
+    sci    = (carbon * server_count) / max(fu_count, 1)
 
-    # Scale by server count for totals
     return {
         "sci":                      round(sci, 8),
         "carbon_gco2e":             round(carbon * server_count, 4),

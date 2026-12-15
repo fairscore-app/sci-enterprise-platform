@@ -40,9 +40,9 @@
     "cdn_required": true
   },
   "baseline": {
-    "sci": 0.01252565,
-    "carbon_gco2e": 21293.576,
+    "sci": 0.08173884,
+    "carbon_gco2e": 23159.3108,
     "functional_unit_count": 283333.0,
-    "timestamp": "2026-12-03"
+    "timestamp": "2026-12-14"
   }
 }

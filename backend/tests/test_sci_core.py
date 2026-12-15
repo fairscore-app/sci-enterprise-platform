@@ -122,19 +122,18 @@ class TestComputeSciPipeline:
         r4 = self._run(server_count=4)
         assert r4["total_energy_kwh"] == pytest.approx(4 * r1["total_energy_kwh"], rel=1e-5)
 
-    def test_server_count_does_not_affect_sci(self):
-        # SCI is per functional unit — scaling servers doesn't change SCI
+    def test_server_count_scales_sci(self):
+        # SCI = total system carbon / fu_count — more servers → higher SCI
         r1 = self._run(server_count=1)
-        r5 = self._run(server_count=5)
-        assert r1["sci"] == pytest.approx(r5["sci"], rel=1e-5)
+        r3 = self._run(server_count=3)
+        assert r3["sci"] == pytest.approx(3 * r1["sci"], rel=1e-5)
 
     # ── SCI formula ───────────────────────────────────────────────────────────
 
     def test_sci_equals_carbon_over_fu_count(self):
         fu = 500
         r = self._run(fu_count=fu, server_count=1)
-        # SCI = carbon_per_server / fu_count
-        # carbon_gco2e with server_count=1 == carbon_per_server
+        # SCI = total_carbon / fu_count; with server_count=1, carbon_gco2e is total carbon
         assert r["sci"] == pytest.approx(r["carbon_gco2e"] / fu, rel=1e-5)
 
     def test_doubling_fu_count_halves_sci(self):
