@@ -40,7 +40,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build backend image (with layer cache)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: backend/Dockerfile
@@ -100,7 +100,7 @@ jobs:
       - name: Build language-optimizer image (with layer cache)
         # SCAN=false skips bandit/pip-audit inside the Dockerfile — we run them
         # separately below so results appear as distinct CI steps.
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: services/language-optimizer
           load: true
@@ -164,7 +164,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build frontend image (with layer cache)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: frontend
           load: true
