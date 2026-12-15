@@ -883,6 +883,13 @@ export default function App() {
       if (st.startsWith('do-'))    return 'DigitalOcean';
       return 'On-Premises';
     };
+    // Seed the clone's baseline from the original so comparisons start meaningful
+    if (app.baseline || app.sci) {
+      const cloneName = `Copy of ${app.app_name}`;
+      const seed = app.baseline ?? { sci: app.sci, carbon_gco2e: app.carbon_gco2e, functional_unit_count: app.functional_unit_count, timestamp: new Date().toISOString().slice(0, 10) };
+      localStorage.setItem(`fairscore_sci_baseline_${cloneName}`, JSON.stringify({ ...seed, app_name: cloneName }));
+    }
+
     setForm(prev => ({
       ...prev,
       app_name:                   `Copy of ${app.app_name}`,
@@ -2042,9 +2049,9 @@ export default function App() {
         <Card title="Regional Carbon Intensity Comparison">
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={[...regions].sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh)}>
-              <XAxis dataKey="name" tick={{ fill:T.dim, fontSize:11 }} angle={-45} textAnchor="end" height={80}/>
-              <YAxis tick={{ fill:T.dim, fontSize:11 }} label={{ value:'gCO₂eq/kWh', angle:-90, position:'insideLeft', fill:T.dim, fontSize:12 }}/>
-              <Tooltip contentStyle={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, fontSize:12 }}
+              <XAxis dataKey="name" tick={{ fill:'#fff', fontSize:11 }} angle={-45} textAnchor="end" height={80}/>
+              <YAxis tick={{ fill:'#fff', fontSize:11 }} label={{ value:'gCO₂eq/kWh', angle:-90, position:'insideLeft', fill:'#fff', fontSize:12 }}/>
+              <Tooltip contentStyle={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, fontSize:12, color:T.text }}
                        formatter={(v,_,p) => [
                          `${v} gCO₂/kWh (${p.payload.renewable_percent}% renewable)`,
                          p.payload.location
@@ -2210,8 +2217,8 @@ export default function App() {
                 <div style={{ fontSize:12, color:T.dim, fontWeight:600, textTransform:'uppercase', letterSpacing:.5, marginBottom:12 }}>Usage</div>
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
                   {[
-                    { label:'CPU %', key:'cpu_utilization_percent', min:0, max:100 },
-                    { label:'Memory %', key:'memory_utilization_percent', min:0, max:100 },
+                    { label:'CPU % (per server)', key:'cpu_utilization_percent', min:0, max:100 },
+                    { label:'Memory % (per server)', key:'memory_utilization_percent', min:0, max:100 },
                   ].map(({ label, key, min, max }) => (
                     <label key={key} style={{ display:'flex', flexDirection:'column', gap:4 }}>
                       <span style={{ fontSize:12, color:T.dim }}>{label}</span>
@@ -2221,7 +2228,7 @@ export default function App() {
                   ))}
                 </div>
                 <label style={{ display:'flex', flexDirection:'column', gap:4, marginTop:12 }}>
-                  <span style={{ fontSize:12, color:T.dim }}>Outbound data traffic <span style={{ color:T.dim, fontWeight:400 }}>(Gbps — data your app sends to users)</span></span>
+                  <span style={{ fontSize:12, color:T.dim }}>Outbound data traffic <span style={{ color:T.dim, fontWeight:400 }}>(Gbps per server — multiplied by server count)</span></span>
                   <input type="number" min={0} step={0.01} value={form.network_egress_gbps} onChange={e => setField('network_egress_gbps', e.target.value)}
                     style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 12px', color:T.text, fontSize:14, outline:'none', width:'100%' }}/>
                 </label>
@@ -2291,7 +2298,7 @@ export default function App() {
 
                 {/* Mission Critical toggle */}
                 <label style={{ display:'flex', alignItems:'center', gap:10, cursor:'pointer', marginBottom:14 }}
-                       title="Is this app something the business cannot function without? Think: payments, hospital records, live trading. If yes, we always keep at least 2 servers running.">
+                       title="Is this app something the business cannot function without? Think: payments, hospital records, live trading. If yes, the decommission recommendation will never suggest going below 2 servers — your current server count is unchanged.">
                   <input type="checkbox" checked={form.cacri_mission_critical}
                     onChange={e => setField('cacri_mission_critical', e.target.checked)}
                     style={{ width:16, height:16, accentColor:T.amber, cursor:'pointer' }}/>
