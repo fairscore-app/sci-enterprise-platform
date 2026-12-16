@@ -3,7 +3,6 @@ test_memory_monitor.py — Unit tests for MemoryMonitor.
 
 All psutil calls are mocked so tests run without real memory pressure.
 """
-import pytest
 from unittest.mock import MagicMock, patch
 from api.memory_monitor import SystemMemoryMonitor
 

@@ -5,7 +5,12 @@ Compiles generated C/C++/Rust code and returns success/error.
 On failure, sends the compiler error back to Claude for a fix.
 Retries up to MAX_RETRIES times.
 """
-import os, re, subprocess, tempfile, logging, shutil
+import os
+import re
+import subprocess
+import tempfile
+import logging
+import shutil
 
 log = logging.getLogger(__name__)
 

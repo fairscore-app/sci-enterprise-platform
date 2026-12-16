@@ -40,9 +40,9 @@
     "data_residency": ["US", "EU", "APAC"]
   },
   "baseline": {
-    "sci": 2.54942811,
-    "carbon_gco2e": 5313.0082,
+    "sci": 6.66929897,
+    "carbon_gco2e": 6949.4095,
     "functional_unit_count": 1042.0,
-    "timestamp": "2026-12-03"
+    "timestamp": "2026-12-14"
   }
 }

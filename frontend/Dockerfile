@@ -5,7 +5,8 @@ RUN npm install
 COPY . .
 RUN npm run build
 
-FROM caddy:2.9-alpine
+FROM caddy:2.11-alpine
+RUN apk update && apk upgrade --no-cache
 COPY --from=build /app/dist /srv
 COPY Caddyfile /etc/caddy/Caddyfile
 EXPOSE 80

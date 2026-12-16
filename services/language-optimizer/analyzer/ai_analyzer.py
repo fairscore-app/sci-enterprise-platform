@@ -6,13 +6,14 @@ Calls Claude API to:
 3. Map each to the best language per SLE'17 paper
 4. Generate the rewritten code in the target language
 """
-import os, json, re, logging
+import re
+import logging
 from dataclasses import dataclass, field
 from typing import List, Optional
-from analyzer.ai_provider import AIProvider, AnthropicProvider
-from analyzer.code_validator import validate_and_fix, ValidationResult
-from analyzer.rule_engine import RuleEngine, RuleMatch, SLE17_ENERGY
-from analyzer.local_classifier import get_classifier, LocalClassification
+from analyzer.ai_provider import AIProvider
+from analyzer.code_validator import validate_and_fix
+from analyzer.rule_engine import RuleEngine
+from analyzer.local_classifier import get_classifier
 
 log = logging.getLogger(__name__)
 
@@ -252,80 +253,15 @@ class AIAnalyzer:
             log.info(f"[Tier 3 - Claude] Sending {len(still_unmatched)} function(s) for AI analysis: "
                      f"{', '.join(still_unmatched)}")
         else:
-            log.info(f"[Tier 3 - Claude] All functions handled by Tier 1/2 — "
-                     f"Claude used for code generation only")
+            log.info("[Tier 3 - Claude] All functions handled by Tier 1/2 — "
+                     "Claude used for code generation only")
 
         # ── Step 3: Claude disabled — unmatched functions flagged as coming_soon ──
         if still_unmatched:
             log.info(f"[Tier 3 - Claude] DISABLED — {len(still_unmatched)} function(s) marked as coming_soon")
         else:
-            log.info(f"[Tier 3 - Claude] SKIPPED — all functions handled by Tier 1/2")
+            log.info("[Tier 3 - Claude] SKIPPED — all functions handled by Tier 1/2")
         return self._build_tier12_analysis(code, source_language, rule_result, local_matches, still_unmatched)
-
-        json_match = re.search(r'\{[\s\S]*\}', raw_response)
-        if not json_match:
-            raise ValueError(f"No JSON in response: {raw_response[:200]}")
-
-        data = json.loads(json_match.group(0))
-
-        # ── Step 4: Merge rule engine + local classifier results into Claude's output ──
-        rule_by_name  = {m.function_name: m for m in rule_result.matched}
-
-        functions = []
-        for f in data.get("functions", []):
-            fn_name    = f.get("name", "unknown")
-            rule_match = rule_by_name.get(fn_name)
-            local_match = local_matches.get(fn_name)
-
-            # Priority: rule engine (highest) → local model → Claude
-            if rule_match and rule_match.confidence >= 0.85:
-                recommended = rule_match.target_lang
-                saving      = rule_match.energy_saving
-                reason      = (f"{rule_match.description} "
-                               f"[Rule engine: {rule_match.confidence:.0%} confidence, "
-                               f"signals: {', '.join(rule_match.matched_signals[:3])}]")
-                source_tag  = "rule_engine"
-            elif local_match and local_match.confidence >= 0.75:
-                recommended = local_match.target_language
-                saving      = local_match.energy_saving
-                reason      = (f"SLE'17 category '{local_match.category}' detected by "
-                               f"CodeBERT classifier ({local_match.confidence:.0%} confidence)")
-                source_tag  = "local_model"
-            else:
-                recommended = f.get("recommended_language", "keep")
-                saving      = f.get("energy_savings_percent", 0)
-                reason      = f.get("reason", "")
-                source_tag  = "claude"
-
-            functions.append(FunctionAnalysis(
-                name=fn_name,
-                start_line=f.get("start_line", 0),
-                end_line=f.get("end_line", 0),
-                category=f.get("category", rule_match.sle17_category if rule_match else "unknown"),
-                recommended_language=recommended,
-                energy_savings_percent=saving,
-                reason=reason,
-                is_orchestrator=f.get("is_orchestrator", False),
-                dependencies=f.get("dependencies", []),
-                signature=f.get("signature", ""),
-                rewritten_code=f.get("rewritten_code", ""),
-                original_code=self._extract_function(code, fn_name) or "",
-            ))
-
-        analysis = ProgramAnalysis(
-            source_language=data.get("source_language", source_language),
-            functions=functions,
-            orchestrator_modifications=data.get("orchestrator_modifications", ""),
-            graalvm_imports=data.get("graalvm_imports", ""),
-            raw=data,
-        )
-
-        # Attach rule engine stats for transparency
-        analysis.raw["rule_engine_coverage"] = rule_result.coverage
-        analysis.raw["rule_engine_matched"]  = [m.function_name for m in rule_result.matched]
-        analysis.raw["rule_engine_unmatched"]= rule_result.unmatched
-
-        return analysis
 
     def _find_line_numbers(self, code: str, fn_name: str) -> tuple:
         """Return (start_line, end_line) for a function by scanning the source."""
@@ -513,10 +449,14 @@ class AIAnalyzer:
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
         if ext in _EXT_MAP:
             return _EXT_MAP[ext]
-        if "def " in code and "import " in code:      return "python"
-        if "public class" in code or "void " in code: return "java"
-        if "function " in code or "const " in code:   return "javascript"
-        if "def " in code and "end" in code:           return "ruby"
+        if "def " in code and "import " in code:
+            return "python"
+        if "public class" in code or "void " in code:
+            return "java"
+        if "function " in code or "const " in code:
+            return "javascript"
+        if "def " in code and "end" in code:
+            return "ruby"
         return "python"
 
     @staticmethod

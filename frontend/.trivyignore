@@ -1,0 +1,5 @@
+# CVEs embedded in the caddy Go binary — cannot be fixed by upgrading the
+# Alpine image. Will clear automatically when Caddy releases a build with
+# updated klauspost/compress (>=1.20.2) and golang.org/x/net (>=0.62.0).
+CVE-2026-116591
+CVE-2026-78661

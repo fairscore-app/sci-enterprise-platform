@@ -48,7 +48,9 @@ function formatTs(iso) {
 
 export default function GrowthImpact({ app, expectedGrowth = 10 }) {
   const [baseline, setBaseline] = useState(null);
+  const [editBaseline, setEditBaseline] = useState(null);
   const [activeMult, setActiveMult] = useState(null);
+  const [savedFlash, setSavedFlash] = useState(false);
   const isCustom = !!app?.is_custom;
 
   // Built-in apps: baseline from config.json via API response
@@ -57,12 +59,16 @@ export default function GrowthImpact({ app, expectedGrowth = 10 }) {
     if (!app?.app_name || !app?.sci) return;
     if (!isCustom) {
       setBaseline(app.baseline || null);
+      setEditBaseline(null);
     } else {
       try {
         const raw = localStorage.getItem(STORAGE_KEY(app.app_name));
-        setBaseline(raw ? JSON.parse(raw) : null);
+        const parsed = raw ? JSON.parse(raw) : null;
+        setBaseline(parsed);
+        setEditBaseline(parsed ? { sci: parsed.sci, carbon_gco2e: parsed.carbon_gco2e, functional_unit_count: parsed.functional_unit_count } : null);
       } catch {
         setBaseline(null);
+        setEditBaseline(null);
       }
     }
   }, [app?.app_name, app?.baseline, isCustom]);
@@ -81,23 +87,41 @@ export default function GrowthImpact({ app, expectedGrowth = 10 }) {
   const saveBaseline = () => {
     const snap = {
       sci,
-      carbon_gco2e:         currentCarbon,
+      carbon_gco2e:          currentCarbon,
       functional_unit_count: currentUnits,
-      timestamp:            new Date().toISOString(),
-      app_name:             app.app_name,
+      timestamp:             new Date().toISOString(),
+      app_name:              app.app_name,
     };
     localStorage.setItem(STORAGE_KEY(app.app_name), JSON.stringify(snap));
     setBaseline(snap);
+    setEditBaseline({ sci, carbon_gco2e: currentCarbon, functional_unit_count: currentUnits });
+  };
+
+  const saveEditedBaseline = () => {
+    if (!editBaseline) return;
+    const snap = {
+      sci:                   Number(editBaseline.sci),
+      carbon_gco2e:          Number(editBaseline.carbon_gco2e),
+      functional_unit_count: Number(editBaseline.functional_unit_count),
+      timestamp:             baseline?.timestamp || new Date().toISOString().slice(0, 10),
+      app_name:              app.app_name,
+    };
+    localStorage.setItem(STORAGE_KEY(app.app_name), JSON.stringify(snap));
+    setBaseline(snap);
+    setSavedFlash(true);
+    setTimeout(() => setSavedFlash(false), 2000);
   };
 
   const clearBaseline = () => {
     localStorage.removeItem(STORAGE_KEY(app.app_name));
     setBaseline(null);
+    setEditBaseline(null);
   };
 
-  // Delta from baseline
-  const sciDelta    = baseline ? pctChange(sci, baseline.sci) : null;
-  const carbonDelta = baseline ? pctChange(currentCarbon, baseline.carbon_gco2e) : null;
+  // Deltas: custom apps use the editable baseline so changes reflect live
+  const displayBaseline = isCustom && editBaseline ? editBaseline : baseline;
+  const sciDelta    = displayBaseline ? pctChange(sci, Number(displayBaseline.sci)) : null;
+  const carbonDelta = displayBaseline ? pctChange(currentCarbon, Number(displayBaseline.carbon_gco2e)) : null;
   const sciImproved = sciDelta !== null && sciDelta < 0;
   const sciWorse    = sciDelta !== null && sciDelta > 0;
 
@@ -154,40 +178,71 @@ export default function GrowthImpact({ app, expectedGrowth = 10 }) {
               </span>
             </div>
             {isCustom && (
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button onClick={saveBaseline} style={btnStyle(T.blue)} title="Update baseline to current values">
-                  Update
-                </button>
-                <button onClick={clearBaseline} style={btnStyle(T.red)} title="Remove baseline">
-                  <Trash2 size={11} />
-                </button>
-              </div>
+              <button onClick={clearBaseline} style={btnStyle(T.red)} title="Remove baseline">
+                <Trash2 size={11} />
+              </button>
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-            <BaselineStat
-              label="SCI then"
-              value={baseline.sci.toFixed(6)}
-              delta={sciDelta}
-              unit={`gCO₂eq/${fuLabel}`}
-              lowerIsBetter
-            />
-            <BaselineStat
-              label="Total carbon then"
-              value={fmtLarge(baseline.carbon_gco2e)}
-              delta={carbonDelta}
-              unit="gCO₂eq/hr"
-              lowerIsBetter
-            />
-            <BaselineStat
-              label="Usage then"
-              value={fmtLarge(baseline.functional_unit_count)}
-              delta={pctChange(currentUnits, baseline.functional_unit_count)}
-              unit={`${fuLabel}/hr`}
-              lowerIsBetter={false}
-            />
-          </div>
+          {isCustom && editBaseline ? (
+            <div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 10 }}>
+                {[
+                  { label: 'SCI then', key: 'sci', unit: `gCO₂eq/${fuLabel}` },
+                  { label: 'Total carbon then', key: 'carbon_gco2e', unit: 'gCO₂eq/hr' },
+                  { label: 'Usage then', key: 'functional_unit_count', unit: `${fuLabel}/hr` },
+                ].map(({ label, key, unit }) => {
+                  const current = key === 'sci' ? sci : key === 'carbon_gco2e' ? currentCarbon : currentUnits;
+                  const delta = pctChange(current, Number(editBaseline[key]));
+                  return (
+                    <div key={key}>
+                      <div style={{ fontSize: 10, color: T.dim, marginBottom: 4 }}>{label}</div>
+                      <input
+                        type="number"
+                        min="0"
+                        value={editBaseline[key]}
+                        onChange={e => setEditBaseline(prev => ({ ...prev, [key]: e.target.value }))}
+                        style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 4, color: T.text, fontSize: 13, fontWeight: 600, padding: '4px 8px', width: '100%', outline: 'none' }}
+                      />
+                      {delta !== null && (
+                        <div style={{ fontSize: 11, color: delta < 0 ? T.green : delta > 0 ? T.red : T.dim, marginTop: 3 }}>
+                          {delta < 0 ? '▼' : delta > 0 ? '▲' : '—'} {Math.abs(delta).toFixed(1)}%
+                        </div>
+                      )}
+                      <div style={{ fontSize: 10, color: T.dim }}>{unit}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <button onClick={saveEditedBaseline} style={btnStyle(savedFlash ? T.green : T.blue)}>
+                {savedFlash ? 'Saved ✓' : 'Save baseline'}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+              <BaselineStat
+                label="SCI then"
+                value={baseline.sci.toFixed(6)}
+                delta={sciDelta}
+                unit={`gCO₂eq/${fuLabel}`}
+                lowerIsBetter
+              />
+              <BaselineStat
+                label="Total carbon then"
+                value={fmtLarge(baseline.carbon_gco2e)}
+                delta={carbonDelta}
+                unit="gCO₂eq/hr"
+                lowerIsBetter
+              />
+              <BaselineStat
+                label="Usage then"
+                value={fmtLarge(baseline.functional_unit_count)}
+                delta={pctChange(currentUnits, Number(baseline.functional_unit_count))}
+                unit={`${fuLabel}/hr`}
+                lowerIsBetter={false}
+              />
+            </div>
+          )}
 
           {/* Insight: did efficiency improvement outpace growth? */}
           {sciImproved && carbonDelta !== null && (

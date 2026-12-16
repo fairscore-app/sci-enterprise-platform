@@ -22,7 +22,11 @@ Optional — set GITHUB_TOKEN env var to raise GitHub API rate limit (60 → 500
     python scripts/fetch_training_data.py > new_examples.py
 """
 
-import os, re, sys, time, textwrap, logging
+import os
+import re
+import sys
+import time
+import logging
 from pathlib import Path
 import requests
 

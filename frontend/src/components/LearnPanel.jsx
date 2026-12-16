@@ -61,13 +61,13 @@ const SECTIONS = [
       },
       {
         term: 'CPU / Memory %',
-        def: 'Average utilization across the measurement window. Higher utilization = more energy drawn from the CPU and RAM.',
+        def: 'Average utilization per server across the measurement window. Enter the typical utilization of one machine — the pipeline multiplies energy by server count to get the system total.',
         example: 'A batch job might spike to 90% CPU. A mostly-idle API server might sit at 5%. Idle servers still consume ~12% of their max power (the TEADS idle floor).',
       },
       {
         term: 'Outbound data traffic (Network Egress)',
-        def: 'How much data your app sends to users, in Gbps. Counted toward energy using the CCF network coefficient (1 kWh per TB transferred).',
-        example: 'A video streaming app sending 2.8 Gbps continuously adds significant energy vs. a text API sending near-zero. This is why streaming apps have higher SCI than simple APIs.',
+        def: 'Outbound bandwidth per server, in Gbps. The pipeline multiplies this by server count. Enter per-server egress, not total app egress — e.g. if 3 servers each send 1 Gbps, enter 1.',
+        example: 'A video streaming server sending 2.8 Gbps continuously adds significant energy vs. a text API server sending near-zero. This is why streaming apps have higher SCI than simple APIs.',
       },
       {
         term: 'Functional Unit Type',

@@ -346,8 +346,8 @@ class RuleEngine:
 
         # Count non-empty, non-comment lines in body as a proxy for complexity
         code_lines = [
-            l for l in body.splitlines()
-            if l.strip() and not l.strip().startswith('//') and not l.strip().startswith('*')
+            line for line in body.splitlines()
+            if line.strip() and not line.strip().startswith('//') and not line.strip().startswith('*')
         ]
         is_short = len(code_lines) < 8
 

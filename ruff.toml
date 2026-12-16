@@ -1,0 +1,13 @@
+line-length = 120
+exclude = [
+    "services/language-optimizer/analyzer/training_data.py",  # Java code embedded in Python strings
+    "services/language-optimizer/new_examples.py",            # multi-language code examples (not Python)
+]
+
+[lint]
+# E = pycodestyle errors, F = pyflakes, W = pycodestyle warnings
+# Deliberately excludes UP (typing modernization), I (import sorting),
+# BLE (bare exceptions), PLW/PLR (pylint), PIE, ISC — too opinionated
+# for an existing codebase; fix those separately if desired.
+select = ["E", "F", "W"]
+ignore = ["E501"]   # line-length enforced by formatter, not linter
