@@ -75,7 +75,7 @@ class EIAGridIntensityProvider(GridIntensityProvider):
                     "sort[0][direction]":   "desc",
                     "length":               50,
                 },
-                timeout=4,
+                timeout=10,
             )
             r.raise_for_status()
             rows = r.json().get("response", {}).get("data", [])
