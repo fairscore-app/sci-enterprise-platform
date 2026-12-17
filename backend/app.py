@@ -727,11 +727,11 @@ def _cacri_r_score(
     I = 1/N: each server contributes 1/N of total capacity, so losing one
     costs 1/N — fleet size is now part of the resilience score.
     """
-    L   = min(1.0, L0 * ((1 + beta) ** years_post_support))
-    I   = 1.0 / max(server_count, 1)
-    D   = 1.0 - failover_share
-    psi = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
-    return max(0.0, 1.0 - L * I * D * psi)
+    L      = min(1.0, L0 * ((1 + beta) ** years_post_support))
+    impact = 1.0 / max(server_count, 1)
+    D      = 1.0 - failover_share
+    psi    = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
+    return max(0.0, 1.0 - L * impact * D * psi)
 
 
 def _cacri_min_servers(
