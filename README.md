@@ -1,6 +1,8 @@
-# Enterprise Multi-Application SCI Platform
+# FairScore SCI Platform
 
-A comprehensive carbon intensity comparison platform for enterprise applications. Compare SCI scores across 6 applications, get infrastructure optimization recommendations, and automatically identify energy-intensive code functions for GraalVM polyglot rewriting — all backed by the SLE'17 energy paper and the SCI specification (ISO/IEC 21031).
+A carbon intensity measurement and optimisation platform for enterprise applications. Simulate, compare, and reduce the Software Carbon Intensity (SCI) of your infrastructure — with built-in resilience scoring, language energy optimisation, and live grid data.
+
+Built on the [GSF SCI specification (ISO/IEC 21031)](https://sci.greensoftware.foundation/).
 
 ---
 
@@ -21,23 +23,32 @@ A comprehensive carbon intensity comparison platform for enterprise applications
 
 ### SCI Dashboard
 - Real hardware configurations (AWS m5.2xlarge, c5.4xlarge, Azure D4s v3, GCP n2-standard-4, Dell R740)
-- Actual embodied carbon data from Boavizta API and Cloud Carbon Footprint
+- Actual embodied carbon data from Boavizta API
 - Hourly usage metrics with realistic workload patterns
-- Implements the SCI specification (ISO/IEC 21031) — the same standard the GSF Impact Framework is built on
+- Implements the GSF SCI specification (ISO/IEC 21031)
 
-### Infrastructure Optimization Engine
+### Simulate Your App
+Add any custom application alongside the built-in portfolio. Configure server type, region, CPU/memory utilisation, functional unit, and resilience parameters. Clone cards to compare scenarios side-by-side. Changes recalculate SCI in real time.
+
+### Infrastructure Optimisation Engine
 Three types of recommendations:
-1. **Region Relocation** — Move to lower-carbon regions (live grid data)
+1. **Region Relocation** — Move to lower-carbon regions using live grid data
 2. **Server Right-Sizing** — Downsize over-provisioned instances
 3. **Time-Shifting** — Schedule batch jobs during low-carbon hours
 
-### Live Carbon Intensity
-- Electricity Maps and WattTime v3 API integration for real-time grid data
-- Multi-region comparison (US, EU, APAC)
-- Fallback to IEA 2022 static intensities
+### CA-CRI — Carbon-Aware Component Resilience Index
+Scores how well your server fleet handles failures and whether its redundancy is carbon-justified. The R score is computed per server (`I = 1/N`) so fleet size is part of the resilience calculation. Derives a minimum safe server count from your actual resilience parameters (failure likelihood, failover share, recovery time, RTO) rather than a binary threshold. Flags over-provisioned standby capacity as a carbon reduction opportunity.
+
+### Live Grid Carbon Intensity
+- **EIA Open Data API** — live US grid mix by balancing authority (NYISO, CAISO, MISO, etc.)
+- **Electricity Maps** and **WattTime v3** — international real-time MOER data
+- Fallback to IEA 2022 static intensities when no credentials are present
+
+### Scope 3 Downstream Carbon
+For streaming workloads (`streaming-hour` functional unit), the platform estimates end-user device energy and adds it to the SCI calculation.
 
 ### Language Optimizer (AI-Powered)
-Upload any source file and the three-tier pipeline identifies which functions should be rewritten in a more energy-efficient language and generates the replacement code, ready for GraalVM polyglot embedding. See the [Three-Tier Analysis Pipeline](#three-tier-analysis-pipeline) section for how it works.
+Upload any source file and the three-tier pipeline identifies which functions should be rewritten in a more energy-efficient language and generates the replacement code, ready for GraalVM polyglot embedding.
 
 ---
 
@@ -49,6 +60,8 @@ Upload any source file and the three-tier pipeline identifies which functions sh
 
 ### 1. Clone and configure
 ```bash
+git clone https://github.com/fairscore-app/sci-enterprise-platform.git
+cd sci-enterprise-platform
 cp .env.example .env
 # Add your API keys — all optional, platform runs on static data without them
 ```
@@ -58,6 +71,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
+That's it. All three services start together. No local Python or Node install required — everything runs inside Docker.
+
 | Service | URL | Description |
 |---------|-----|-------------|
 | SCI Dashboard | http://localhost:3000 | Multi-app carbon comparison |
@@ -65,9 +80,10 @@ docker compose up --build
 | Language Optimizer | http://localhost:8000 | Code energy analysis |
 
 ### 3. Explore
-- View all 6 applications ranked by SCI score
-- Click any app for carbon breakdown and optimization recommendations
-- Drop a Java/Python/JS/Ruby file into the Language Optimization card to get energy-efficiency recommendations
+- View all built-in applications ranked by SCI score
+- Use **Simulate Your App** to add and compare your own configuration
+- Click any app for carbon breakdown and optimisation recommendations
+- Drop a Java/Python/JS/Ruby file into the Language Optimization card
 
 ---
 
@@ -94,8 +110,8 @@ Source file
                     │ still unclassified
                     ▼
 ┌─────────────────────────────────────────────────────┐
-│  TIER 3 — AI Provider          (Claude/OpenAI/Ollama)│
-│  Full code generation + rewrite in target language  │
+│  TIER 3 — AI Provider       (Claude/OpenAI/Ollama)  │
+│  AI-based classification and language recommendation│
 │  Pluggable via AIProvider interface                 │
 └─────────────────────────────────────────────────────┘
 ```
@@ -103,17 +119,6 @@ Source file
 ### Tier 1 — Rule Engine
 
 Detects known SLE'17 benchmark patterns from function names, parameter types, and body keywords. Runs in milliseconds with no external calls.
-
-**How confidence is scored:**
-
-Each pattern has a set of keyword signals. When analyzing a function, the engine counts how many signals match and computes:
-
-```
-confidence = min(pattern.base_confidence, 0.70 + num_signals_matched × 0.08)
-threshold  = 0.85
-```
-
-A function reaches Tier 1 recommendation only if its confidence ≥ 0.85.
 
 **Built-in SLE'17 patterns:**
 
@@ -134,16 +139,31 @@ A scikit-learn SVM trained on 127 hand-labeled examples of the SLE'17 benchmark 
 
 - Training: `python scripts/train_classifier.py` (one-time, ~2 min on CPU)
 - Model: `models/codebert/sle17_classifier.pkl`
-- Threshold: confidence ≥ 0.65 to attempt classification, ≥ 0.75 to commit to a recommendation
-- Disable: set `ENABLE_TIER2=false` in `.env` for faster cold starts (functions skip straight to Tier 3)
+- Threshold: confidence ≥ 0.65 to attempt classification, ≥ 0.75 to commit
+- Disable: set `ENABLE_TIER2=false` in `.env` to skip straight to Tier 3
 
 ### Tier 3 — AI Provider
 
-Handles functions that Tiers 1 and 2 could not confidently classify. The AI sees the full function source plus the Tier 1/2 pre-analysis hints, so it only needs to reason about genuinely ambiguous cases. It also generates all rewritten code in the target language.
+Handles functions that Tiers 1 and 2 could not confidently classify. The AI sees the full function source plus pre-analysis hints from earlier tiers. Also generates all rewritten code in the target language.
 
-The AI backend is swappable via the `AIProvider` interface — see [Pluggable AI Provider](#pluggable-ai-provider).
+**Graceful degradation:** if no AI credentials are configured, Tier 1 and Tier 2 results are still returned. Functions that needed Tier 3 are marked `keep` with a `No AI subscription` note.
 
-**Graceful degradation:** if no AI credentials are configured, Tier 1 and Tier 2 results are still returned. Functions that needed Tier 3 are marked `keep` with a `No AI subscription` note rather than failing.
+---
+
+## CA-CRI Formula
+
+```
+L   = L0 × (1 + beta) ^ years        age-adjusted failure likelihood
+I   = 1 / N                           per-server impact (fleet size)
+D   = 1 − failover_share              dependency exposure
+Ψ   = (t_detect + t_restore) / RTO   recovery time ratio
+
+R   = 1 − L × I × D × Ψ             resilience score per server (0–1)
+
+min_servers = ceil(L × D × Ψ / 0.10) resilience floor (R ≥ 0.90 threshold)
+```
+
+**Why I = 1/N matters:** losing 1 of 2 servers eliminates 50% of capacity. Losing 1 of 10 eliminates 10%. Fleet size is now baked into the score — a small fleet with poor failover parameters is correctly scored as less resilient than a large fleet with the same parameters.
 
 ---
 
@@ -153,58 +173,28 @@ All energy efficiency recommendations derive from the SLE'17 paper:
 
 > Pereira et al. (2017). *Energy Efficiency Across Programming Languages: How Do Energy, Time, and Memory Relate?* SLE'17, Vancouver, Canada.
 
-The paper measured energy consumption of 10 benchmark problems implemented in 27 languages. Normalized to C = 1.00:
-
 | Language | Energy factor | vs Java | vs Python |
 |----------|:---:|:---:|:---:|
 | C | 1.00× | −50% | −99% |
 | Rust | 1.03× | −48% | −99% |
 | C++ | 1.34× | −32% | −98% |
 | Java | 1.98× | baseline | −97% |
-| JavaScript | 4.45× | +125% | — |
 | Python | 75.88× | +3,733% | baseline |
-
-**Savings formula:**
 
 ```
 energy_savings_percent = (1 - E_target / E_source) × 100
 ```
 
-Examples for a Java source file:
-- `Java → C`:    `(1 - 1.00 / 1.98) × 100 = 49.5%`
-- `Java → Rust`: `(1 - 1.03 / 1.98) × 100 = 48.0%`
-- `Java → C++`:  `(1 - 1.34 / 1.98) × 100 = 32.3%`
-
-**When the optimizer recommends `keep`:** The GraalVM polyglot boundary crossing has a fixed overhead (~0.05 ms). For very fast functions (trivial getters, simple boolean checks, string formatting) the interop cost exceeds the compute savings, so keeping them in the original language is the correct call even if a faster language exists.
-
-### GraalVM Polyglot Embedding
-
-The optimizer generates code that runs natively inside the JVM via GraalVM Sulong:
-
-```
-Java orchestrator
-    │
-    ├── polyglot.eval("llvm", bitcode)  ← C/C++/Rust compiled to LLVM bitcode
-    │       └── native function (zero-copy FFI)
-    └── polyglot.eval("js", jsSource)   ← JavaScript via GraalJS
-```
-
-Only functions above the interop-overhead threshold are extracted. The orchestrator (main method / entry point) always stays in Java.
-
 ---
 
 ## Pluggable AI Provider
 
-The Tier 3 backend implements an `AIProvider` ABC so teams can use any model:
-
 ```python
 class AIProvider(ABC):
     @property
-    def available(self) -> bool: ...   # True if credentials present
+    def available(self) -> bool: ...
     def complete(self, prompt: str, max_tokens: int) -> str: ...
 ```
-
-**Built-in providers:**
 
 | Provider | `AI_PROVIDER=` | Key env var |
 |----------|---------------|-------------|
@@ -212,23 +202,18 @@ class AIProvider(ABC):
 | OpenAI GPT-4o | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL` |
 | Ollama (local, no key) | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL` |
 
-**To add a custom provider** (Gemini, Bedrock, Azure OpenAI, etc.):
-1. Subclass `AIProvider` in `services/language-optimizer/analyzer/ai_provider.py`
-2. Implement `name`, `available`, and `complete`
-3. Add an `elif` branch in `_get_provider()` in `api/server.py`
-
 ---
 
-## Application Portfolio
+## Application Portfolio (built-in)
 
 | Application | Server Config | Region | Workload Pattern | Functional Unit |
 |-------------|---------------|--------|------------------|-----------------|
-| **AzureDevOps** | 11× vSphere build node | on-premises-datacenter | Burst (CI/CD) | pipeline_run |
-| **CustomerApp** | 1× vSphere worker node | on-premises-datacenter | Steady-state | page_view |
-| **CustomerLeads** | 1× vSphere worker node | on-premises-datacenter | Steady-state | api_request |
-| **CustomerService** | 1× vSphere worker node | on-premises-datacenter | Steady-state | page_view |
-| **CustomerSign** | 1× vSphere worker node | on-premises-datacenter | Steady-state | page_view |
-| **CustomerTask** | 1× vSphere worker node | on-premises-datacenter | Steady-state | api_request |
+| **AzureDevOps** | 11× vSphere build node | on-premises | Burst (CI/CD) | pipeline_run |
+| **CustomerLeads** | 1× vSphere worker | on-premises | Steady-state | api_request |
+| **ExpertMusic** | configurable | configurable | Steady-state | listening-hour |
+| **ExpertSearch** | configurable | configurable | Steady-state | api_request |
+| **ExpertVideos** | configurable | configurable | Continuous | streaming-hour |
+| **MeritVal** | configurable | configurable | On-demand | api_request |
 
 ---
 
@@ -238,26 +223,26 @@ The platform runs fully on static fallback data — **no credentials are require
 
 | Missing credential | Fallback behaviour |
 |---|---|
+| `EIA_API_KEY` | Grid intensity uses static values |
 | `ELECTRICITY_MAPS_TOKEN` / `WATTTIME_*` | Grid intensity uses static IEA 2022 values |
 | `ga4-service-account.json` / `GA4_PROPERTY_ID` | Functional units use static hourly estimates |
 | `ADO_PAT` / `ADO_ORGS` | Build counts use static estimates |
-| `ucp-bundle` / `KUBECONFIG_DIR` | Prometheus metrics disabled; static config values used |
-| `ANTHROPIC_API_KEY` / AI provider key | Tier 1 + Tier 2 results returned; Tier 3 functions marked "No AI subscription" |
-| `ENABLE_TIER2=false` | Tier 2 skipped; Tier 1 + Tier 3 only (faster cold start) |
-
-The only hard requirement is that **`.env` exists** (even if blank). Running `cp .env.example .env` is sufficient.
+| `ucp-bundle` / `KUBECONFIG_DIR` | Prometheus metrics disabled |
+| `ANTHROPIC_API_KEY` / AI provider key | Tier 1 + Tier 2 results returned; Tier 3 marked "No AI subscription" |
+| `ENABLE_TIER2=false` | Tier 2 skipped; Tier 1 + Tier 3 only |
 
 ### Key environment variables (`.env`)
 
 | Variable | Purpose |
 |---|---|
-| `ELECTRICITY_MAPS_TOKEN` | Live grid carbon intensity |
+| `EIA_API_KEY` | Live US grid carbon intensity via EIA Open Data API |
+| `ELECTRICITY_MAPS_TOKEN` | Live grid carbon intensity (international) |
 | `WATTTIME_USER` / `WATTTIME_PASS` | Live MOER data (alternative to Electricity Maps) |
 | `AI_PROVIDER` | `anthropic` \| `openai` \| `ollama` (default: `anthropic`) |
 | `ANTHROPIC_API_KEY` | Tier 3 AI analysis via Claude |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | Tier 3 via OpenAI (set `AI_PROVIDER=openai`) |
-| `OLLAMA_URL` / `OLLAMA_MODEL` | Tier 3 via local Ollama (set `AI_PROVIDER=ollama`) |
-| `ENABLE_TIER2` | `true` (default) \| `false` to skip CodeBERT training |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | Tier 3 via OpenAI |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | Tier 3 via local Ollama |
+| `ENABLE_TIER2` | `true` (default) \| `false` to skip CodeBERT |
 | `GA4_PROPERTY_ID` | Live functional unit counts via GA4 |
 | `ADO_PAT` / `ADO_ORGS` | Live Azure DevOps pipeline counts |
 | `KUBECONFIG_DIR` | Path to MKE/Prometheus client bundle |
@@ -287,32 +272,6 @@ The only hard requirement is that **`.env` exists** (even if blank). Running `cp
 | POST | `/api/generate` | Analyze + generate polyglot package zip |
 | POST | `/api/benchmark` | Analyze + build + run benchmark (Docker) |
 
-**`POST /api/analyze` response shape:**
-```json
-{
-  "source_language": "java",
-  "no_api_key": false,
-  "functions": [
-    {
-      "name": "mergeSortedLists",
-      "start_line": 35,
-      "end_line": 44,
-      "category": "sorting",
-      "recommended_language": "C",
-      "energy_savings_percent": 52,
-      "reason": "Merge sort — SLE'17: sorting → C saves 52% over Java [Rule engine: 86% confidence, signals: merge, mergesort]",
-      "is_orchestrator": false,
-      "rewritten_code": "..."
-    }
-  ],
-  "rule_engine": {
-    "coverage": 0.67,
-    "matched": ["mergeSortedLists"],
-    "unmatched": ["getAccountId", "isEmpty"]
-  }
-}
-```
-
 ---
 
 ## File Structure
@@ -324,15 +283,20 @@ sci-enterprise-platform/
 ├── docker-compose.yml            # all three services
 │
 ├── backend/                      # SCI calculation engine (Flask, port 5000)
-│   ├── app.py
+│   ├── app.py                    # routes, SCI engine, CA-CRI, recommendations
+│   ├── sci_core.py               # GSF SCI formula implementation
 │   ├── providers/
-│   │   ├── base.py               # AIProvider / GridIntensityProvider ABCs
-│   │   ├── grid.py               # Electricity Maps + WattTime providers
-│   │   └── metrics.py            # Prometheus + static metrics providers
+│   │   ├── grid/                 # EIA, Electricity Maps, WattTime providers
+│   │   ├── metrics/              # Prometheus + static metrics providers
+│   │   └── replicas/             # Kubernetes replica count provider
 │   └── Dockerfile
 │
-├── frontend/                     # React dashboard (nginx, port 3000)
-│   └── src/App.jsx
+├── frontend/                     # React dashboard (Caddy, port 3000)
+│   └── src/
+│       ├── App.jsx               # main dashboard
+│       └── components/
+│           ├── LearnPanel.jsx    # glossary + formula reference
+│           └── GrowthImpact.jsx  # Jevons paradox / growth impact panel
 │
 ├── services/
 │   └── language-optimizer/       # Three-tier code analysis (FastAPI, port 8000)
@@ -345,11 +309,8 @@ sci-enterprise-platform/
 │       ├── generator/
 │       │   └── code_generator.py # GraalVM polyglot package generator
 │       ├── api/server.py         # FastAPI endpoints
-│       ├── scripts/
-│       │   └── train_classifier.py # One-time Tier 2 SVM training
-│       ├── sample files/         # Test Java files (one per tier scenario)
-│       ├── Dockerfile
-│       └── docker-entrypoint.sh
+│       └── scripts/
+│           └── train_classifier.py # One-time Tier 2 SVM training
 │
 └── data/
     ├── servers/                  # Server spec JSON files
@@ -359,60 +320,23 @@ sci-enterprise-platform/
 
 ---
 
-## Server Hardware Specifications
-
-### AWS m5.2xlarge
-- **vCPUs:** 8 / **Memory:** 32 GB / **CPU:** Intel Xeon Platinum 8175M (205W TDP)
-- **Embodied Carbon:** 100,400 gCO₂eq / **PUE:** 1.15 / **Cost:** $0.384/hr
-
-### AWS c5.4xlarge
-- **vCPUs:** 16 / **Memory:** 32 GB / **CPU:** Intel Xeon Platinum 8124M (240W TDP)
-- **Embodied Carbon:** 225,000 gCO₂eq / **PUE:** 1.15 / **Cost:** $0.68/hr
-
-### Azure Standard_D4s_v3
-- **vCPUs:** 4 / **Memory:** 16 GB / **CPU:** Intel Xeon E5-2673 v4 (135W TDP)
-- **Embodied Carbon:** 59,200 gCO₂eq / **PUE:** 1.18 / **Cost:** $0.192/hr
-
-### GCP n2-standard-4
-- **vCPUs:** 4 / **Memory:** 16 GB / **CPU:** Intel Xeon Cascade Lake (165W TDP)
-- **Embodied Carbon:** 55,000 gCO₂eq / **PUE:** 1.10 / **Cost:** $0.195/hr
-
-### Dell PowerEdge R740 (On-Premises)
-- **vCPUs:** 32 / **Memory:** 128 GB / **CPU:** 2× Intel Xeon Gold 6130 (250W TDP)
-- **Embodied Carbon:** 365,100 gCO₂eq / **PUE:** 1.58 / **Cost:** CapEx ($8,500)
-
----
-
-## Local Development
-
-```bash
-# Backend (SCI engine)
-cd backend && pip install -r requirements.txt
-flask --app app run --port 5000
-
-# Frontend
-cd frontend && npm install && npm run dev   # → http://localhost:5173
-
-# Language Optimizer
-cd services/language-optimizer
-pip install -r requirements.txt
-python scripts/train_classifier.py         # one-time Tier 2 training
-uvicorn api.server:app --port 8000
-```
-
----
-
 ## References
 
-- [Pereira et al. (2017) — Energy Efficiency Across Programming Languages](https://dl.acm.org/doi/10.1145/3136014.3136031) — SLE'17, the paper behind all language recommendations
-- [Green Software Foundation — SCI Specification](https://greensoftware.foundation/articles/software-carbon-intensity)
+- [Pereira et al. (2017) — Energy Efficiency Across Programming Languages](https://dl.acm.org/doi/10.1145/3136014.3136031)
+- [Green Software Foundation — SCI Specification](https://sci.greensoftware.foundation/)
 - [ISO/IEC 21031 — SCI Specification](https://www.iso.org/standard/86612.html)
 - [GraalVM Polyglot / Sulong LLVM Runtime](https://www.graalvm.org/latest/reference-manual/llvm/)
 - [Microsoft CodeBERT](https://github.com/microsoft/CodeBERT)
+- [EIA Open Data API](https://www.eia.gov/opendata/)
 - [WattTime API v3](https://docs.watttime.org/)
 - [Electricity Maps API](https://api.electricitymap.org/)
 - [Boavizta API — Embodied Carbon](https://doc.api.boavizta.org/)
-- [Cloud Carbon Footprint Methodology](https://www.cloudcarbonfootprint.org/docs/methodology/)
+
+---
+
+## Questions?
+
+Open an issue at [github.com/fairscore-app/sci-enterprise-platform/issues](https://github.com/fairscore-app/sci-enterprise-platform/issues).
 
 ---
 
