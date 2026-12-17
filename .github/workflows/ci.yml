@@ -74,7 +74,9 @@ jobs:
       - name: Trivy — container CVE scan
         run: |
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-          trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress ${{ env.IMAGE_BACKEND }}:test
+          trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress \
+            --ignorefile backend/.trivyignore \
+            ${{ env.IMAGE_BACKEND }}:test
 
   # ── Language Optimizer: build → test → security scan ───────────────────────
   language-optimizer:
