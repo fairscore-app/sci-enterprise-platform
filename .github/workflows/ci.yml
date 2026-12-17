@@ -18,8 +18,30 @@ env:
   IMAGE_FRONTEND: ghcr.io/${{ github.repository }}/frontend
 
 jobs:
+  # ── Detect which components changed ────────────────────────────────────────
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend:  ${{ steps.detect.outputs.backend }}
+      lo:       ${{ steps.detect.outputs.lo }}
+      frontend: ${{ steps.detect.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Detect changed components
+        id: detect
+        run: |
+          FILES=$(git diff --name-only HEAD~1 HEAD)
+          echo "backend=$(echo "$FILES"  | grep -qE '^backend/|^\.github/workflows/ci\.yml' && echo true || echo false)"  >> $GITHUB_OUTPUT
+          echo "lo=$(echo "$FILES"       | grep -qE '^services/language-optimizer/|^\.github/workflows/ci\.yml' && echo true || echo false)" >> $GITHUB_OUTPUT
+          echo "frontend=$(echo "$FILES" | grep -qE '^frontend/|^\.github/workflows/ci\.yml' && echo true || echo false)" >> $GITHUB_OUTPUT
+
   # ── Backend: build → test → security scan ──────────────────────────────────
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     name: Backend
     runs-on: ubuntu-latest
     permissions:
@@ -80,6 +102,8 @@ jobs:
 
   # ── Language Optimizer: build → test → security scan ───────────────────────
   language-optimizer:
+    needs: changes
+    if: needs.changes.outputs.lo == 'true'
     name: Language Optimizer
     runs-on: ubuntu-latest
     permissions:
@@ -146,6 +170,8 @@ jobs:
 
   # ── Frontend: build → security scan ────────────────────────────────────────
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     name: Frontend
     runs-on: ubuntu-latest
     permissions:
