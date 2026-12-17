@@ -1880,7 +1880,7 @@ export default function App() {
                                 <div style={{ fontWeight:700, color:T.text, marginBottom:8, fontSize:13 }}>How we determined this</div>
 
                                 <div style={{ marginBottom:10 }}>
-                                  <span style={{ color:T.blue, fontWeight:600 }}>CA-CRI (Carbon-Aware Cloud Resilience Index)</span> is a score that balances two competing goals: keeping enough spare capacity for reliability, and not running servers you do not need. It calculates the minimum fleet size that keeps your app resilient — the <em>CA-CRI floor</em>. Any servers above that floor are candidates for decommission without compromising uptime.
+                                  <span style={{ color:T.blue, fontWeight:600 }}>CA-CRI (Carbon-Aware Component Resilience Index)</span> is a score that balances two competing goals: keeping enough spare capacity for reliability, and not running servers you do not need. It calculates the minimum fleet size that keeps your app resilient — the <em>CA-CRI floor</em>. Any servers above that floor are candidates for decommission without compromising uptime.
                                 </div>
 
                                 <div style={{ marginBottom:10 }}>
@@ -2427,7 +2427,7 @@ export default function App() {
           <div>
             <div style={{ fontSize:11, fontWeight:600, color:T.green, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>CA-CRI Resilience</div>
             <div style={{ fontSize:12, color:T.dim, lineHeight:1.7 }}>
-              Carbon-Aware Cloud Resilience Index balances<br/>
+              Carbon-Aware Component Resilience Index balances<br/>
               redundancy (failover capacity) against embodied<br/>
               carbon cost of spare hardware.<br/>
               Score 0–1; floor = minimum safe instance count.

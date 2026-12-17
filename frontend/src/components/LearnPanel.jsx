@@ -87,7 +87,7 @@ const SECTIONS = [
     entries: [
       {
         term: 'What is CA-CRI?',
-        def: 'Carbon-Aware Cloud Resilience Index. It measures how much of your infrastructure exists purely for redundancy vs. doing useful work. High redundancy = lower risk but higher carbon cost.',
+        def: 'Carbon-Aware Component Resilience Index. It measures how much of your infrastructure exists purely for redundancy vs. doing useful work. High redundancy = lower risk but higher carbon cost.',
         example: 'A score of 85 means your resilience setup is well-matched to your SLA. A score of 30 means you\'re carrying far more standby capacity than your RTO actually requires.',
       },
       {
@@ -119,6 +119,16 @@ const SECTIONS = [
         term: 'Peak Hours (optional)',
         def: 'The busiest window of the day, in 24-hour format. Outside this window the tool checks whether standby servers could be safely retired to save carbon.',
         example: 'Peak 8–17 means 9 AM–5 PM. From 5 PM to 9 AM, if traffic drops 80%, CA-CRI may recommend scaling to 1 server instead of 5 — cutting overnight carbon by 80%.',
+      },
+      {
+        term: 'How the R Score is Calculated',
+        def: 'R combines four factors: L (age-adjusted failure likelihood), I (per-server impact = 1 ÷ server count), D (dependency exposure = 1 − failover share), and Ψ (recovery ratio = (detect + restore) ÷ RTO). Formula: R = 1 − L × I × D × Ψ. Because I = 1 ÷ N, more servers means each failure matters less — so fleet size is baked directly into the resilience score.',
+        example: 'Three fleets, all at 50% CPU:\n\nGood (new HW, 30% failover, 2 min restore, RTO 10 min)\n  2 servers → R = 0.978   10 servers → R = 0.996\n\nModerate (2yr HW, 20% failover, 3 min restore, RTO 5 min)\n  2 servers → R = 0.813   10 servers → R = 0.963\n\nPoor (3yr HW, 5% failover, 5 min restore, RTO 6 min)\n  2 servers → R = 0.533   10 servers → R = 0.907\n\nThe poor fleet scores R = 0.953 for the whole app under the old formula — it looked fine. With per-server impact (I = 1/N), 2 servers correctly drops to R = 0.533.',
+      },
+      {
+        term: 'Resilience Floor — Minimum Safe Server Count',
+        def: 'The minimum number of servers your resilience parameters require to keep R ≥ 0.90, regardless of CPU load. Derived as: ceil(L × D × Ψ ÷ 0.10). If utilisation says you could run fewer servers but the floor is higher, resilience is the binding constraint — not capacity.',
+        example: 'Good params → floor = 1. Run as few as utilisation allows.\n\nModerate params → floor = 4. Running 2 servers drops R to 0.813 — a single failure puts 50% of capacity at risk and you cannot recover within RTO.\n\nPoor params → floor = 10. With 5 servers and poor failover, R = 0.813. The recommendation flags: add servers or improve failover share and boot time before scaling down.',
       },
     ],
   },

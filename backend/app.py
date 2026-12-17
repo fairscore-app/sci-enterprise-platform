@@ -717,32 +717,45 @@ def _get_boavizta_embodied(server_type: str) -> tuple[float, int, str]:
 
 def _cacri_r_score(
     L0: float, beta: float, years_post_support: float,
-    I: float, r: float,  # noqa: E741
+    server_count: int,
+    failover_share: float,
     t_detect_min: float, t_restore_min: float, t_max_min: float,
 ) -> float:
     """
-    CA-CRI node resilience score (Marques & Dias 2024).
+    CA-CRI node resilience score.
     R_i = 1 − L_i × I_i × D_i × Ψ_i
+    I = 1/N: each server contributes 1/N of total capacity, so losing one
+    costs 1/N — fleet size is now part of the resilience score.
     """
-    L   = min(1.0, L0 * ((1 + beta) ** years_post_support))
-    D   = 1.0 - r
-    psi = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
-    return max(0.0, 1.0 - L * I * D * psi)
+    L      = min(1.0, L0 * ((1 + beta) ** years_post_support))
+    impact = 1.0 / max(server_count, 1)
+    D      = 1.0 - failover_share
+    psi    = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
+    return max(0.0, 1.0 - L * impact * D * psi)
 
 
 def _cacri_min_servers(
+    L0: float, beta: float, years_post_support: float,
+    failover_share: float,
+    t_detect_min: float, t_restore_min: float, t_max_min: float,
     mission_critical: bool,
     rto_minutes: float,
     vm_boot_minutes: float,
-    r_score: float,
+    r_threshold: float = 0.90,
 ) -> int:
     """
-    Minimum safe server count (CA-CRI floor).
-    Returns 1 only when non-critical AND a single VM can recover within RTO.
+    Minimum safe server count derived from resilience parameters.
+    Solves: N >= L * D * psi / (1 - r_threshold)
+    Mission-critical and boot-exceeds-RTO apply as additional floors.
     """
-    if r_score < 0.5 or mission_critical or vm_boot_minutes >= rto_minutes:
-        return 2
-    return 1
+    L   = min(1.0, L0 * ((1 + beta) ** years_post_support))
+    D   = 1.0 - failover_share
+    psi = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
+    ldp = L * D * psi
+    floor = max(1, math.ceil(ldp / (1 - r_threshold)))
+    if mission_critical or vm_boot_minutes >= rto_minutes:
+        return max(floor, 2)
+    return floor
 
 
 def _synthetic_hourly_cpu(
@@ -1282,7 +1295,6 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
         _L0         = float(_cp("L0",                 0.10))
         _beta       = float(_cp("beta",               0.35))
         _yps        = float(_cp("years_post_support", 0.0))
-        _impact     = float(_cp("impact",             0.70))
         _fshare     = float(_cp("failover_share",     0.80))
         _t_det      = float(_cp("t_detect_min",       10.0))
         _t_res      = float(_cp("t_restore_min",      30.0))
@@ -1299,9 +1311,11 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
         _pk_s_hr  = int(_pk_s) if _has_peak else 8
         _pk_e_hr  = int(_pk_e) if _has_peak else 17
 
-        _r     = _cacri_r_score(_L0, _beta, _yps, _impact, _fshare,
+        _r     = _cacri_r_score(_L0, _beta, _yps, _sc5_count, _fshare,
                                  _t_det, _t_res, _t_max)
-        _floor = _cacri_min_servers(_crit, _rto, _boot, _r)
+        _floor = _cacri_min_servers(_L0, _beta, _yps, _fshare,
+                                     _t_det, _t_res, _t_max,
+                                     _crit, _rto, _boot)
 
         _avg_cpu = float(current_sci.get("cpu_utilization_percent", 50.0))
 

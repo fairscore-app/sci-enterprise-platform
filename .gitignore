@@ -16,6 +16,9 @@ ucp-bundle-*/
 *.key
 kube.yml
 
+# POC / scratch scripts
+backend/poc_*.py
+
 # Python
 __pycache__/
 *.py[cod]
