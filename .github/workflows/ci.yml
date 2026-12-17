@@ -3,8 +3,12 @@ name: CI
 on:
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - '**.md'
   push:
     branches: [dev]
+    paths-ignore:
+      - '**.md'
 
 # Cancel in-progress runs for the same branch on new push
 concurrency:

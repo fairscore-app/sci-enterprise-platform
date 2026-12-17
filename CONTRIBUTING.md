@@ -6,7 +6,7 @@ Thank you for your interest in contributing! FairScore is an open platform for m
 
 | Branch | Purpose |
 |--------|---------|
-| `main` | Stable, production-ready code. Deployed to FairScore.app. |
+| `main` | Stable, production-ready code. |
 | `dev`  | Integration branch. All PRs target this branch. |
 
 **Do not submit PRs directly to `main`.** All contributions go through `dev` first, where they are reviewed and tested before being promoted to `main`.
@@ -32,7 +32,7 @@ Thank you for your interest in contributing! FairScore is an open platform for m
    ```bash
    git push origin feature/your-feature-name
    ```
-6. **Open a Pull Request** from your fork's feature branch → `fairscore-sci/sci-enterprise-platform:dev`
+6. **Open a Pull Request** from your fork's feature branch → `fairscore-app/sci-enterprise-platform:dev`
 
 ## PR guidelines
 
@@ -44,15 +44,12 @@ Thank you for your interest in contributing! FairScore is an open platform for m
 ## Areas to contribute
 
 - SCI calculation improvements (new hardware profiles, cloud regions, grid providers)
+- CA-CRI resilience model improvements
 - Language energy benchmark data
 - UI/UX improvements
 - Documentation and examples
-- Bug reports via [GitHub Issues](https://github.com/fairscore-sci/sci-enterprise-platform/issues)
-
-## Code of conduct
-
-This project follows the [Green Software Foundation Code of Conduct](https://greensoftware.foundation/code-of-conduct). Please be respectful and constructive in all interactions.
+- Bug reports via [GitHub Issues](https://github.com/fairscore-app/sci-enterprise-platform/issues)
 
 ## Questions?
 
-Open an issue or reach out via the [GSF Community](https://greensoftware.foundation/community).
+Open an issue at [github.com/fairscore-app/sci-enterprise-platform/issues](https://github.com/fairscore-app/sci-enterprise-platform/issues).
