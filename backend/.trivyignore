@@ -1,5 +1,5 @@
-# CVEs in the kubectl Go binary — cannot be fixed by upgrading the base image.
-# Will clear automatically when kubectl releases a build with updated
-# golang.org/x/net (>=0.64.0).
+# CVEs in the kubectl Go binary — suppressed 2026-12-17.
+# Fix exists in golang.org/x/net >=0.64.0 but kubectl has not yet released
+# a build with it. Re-check when kubectl stable is updated.
 CVE-2026-97044
 CVE-2026-97047
