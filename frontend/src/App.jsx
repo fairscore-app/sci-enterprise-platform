@@ -1874,6 +1874,19 @@ export default function App() {
                               )}
                             </div>
 
+                            {/* CA-CRI data quality badge */}
+                            {rec.details?.cacri_measured ? (
+                              <div style={{ marginTop:10, padding:'8px 12px', background:T.green+'11', border:`1px solid ${T.green}33`, borderRadius:6, fontSize:11, color:T.dim, lineHeight:1.6 }}>
+                                <span style={{ color:T.green, fontWeight:600 }}>Verified data · </span>
+                                Detection and restore times are measured from real incidents. Other parameters (failure likelihood, failover share) remain estimated.
+                              </div>
+                            ) : (
+                              <div style={{ marginTop:10, padding:'8px 12px', background:T.amber+'11', border:`1px solid ${T.amber}33`, borderRadius:6, fontSize:11, color:T.dim, lineHeight:1.6 }}>
+                                <span style={{ color:T.amber, fontWeight:600 }}>Model estimate · </span>
+                                R score and floor are based on your configured parameters, not measured failure data. Validate against your own incident history before acting on these numbers.
+                              </div>
+                            )}
+
                             {/* Methodology explainer — decommission only */}
                             {rec.subtype === 'decommission' && (
                               <div style={{ marginTop:12, padding:'14px 16px', background:T.bg, borderRadius:8, borderLeft:`3px solid ${T.blue}`, fontSize:12, lineHeight:1.7, color:T.dim }}>
