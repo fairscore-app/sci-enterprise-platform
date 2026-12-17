@@ -45,5 +45,25 @@
     "carbon_gco2e": 2.0568,
     "functional_unit_count": 188.0,
     "timestamp": "2026-12-14"
+  },
+  "ca_cri": {
+    "t_detect_min": 1,
+    "t_restore_min": 30,
+    "t_max_min": 5,
+    "failover_share": 0.50,
+    "mission_critical": false,
+    "vm_boot_minutes": 3,
+    "server_age_years": 1,
+    "measured": true,
+    "incidents": [
+      { "date": "2026-12-13", "fired": "01:05", "resolved": "01:35", "duration_min": 30, "source": "Grafana alert via Discord" },
+      { "date": "2026-12-14", "fired": "12:06", "resolved": "12:11", "duration_min": 5,  "source": "Grafana alert via Discord" }
+    ],
+    "notes": {
+      "t_detect_min": "measured — Grafana evaluation interval (both incidents)",
+      "t_restore_min": "measured — worst case, incident 2026-12-13 01:05–01:35",
+      "t_max_min": "stated RTO — max 5 min tolerable downtime per incident",
+      "failover_share": "estimated — 2 DO droplets, assumed 50/50 active-active"
+    }
   }
 }

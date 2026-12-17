@@ -1299,6 +1299,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
         _t_det      = float(_cp("t_detect_min",       10.0))
         _t_res      = float(_cp("t_restore_min",      30.0))
         _t_max      = float(_cp("t_max_min",          60.0))
+        _measured   = bool(_ca_cfg.get("measured",    False))
         _crit       = bool( _cp("mission_critical",   False))
         _rto        = float(_cp("rto_minutes",        _t_max))
         _boot       = float(_cp("vm_boot_minutes",    3.0))
@@ -1371,6 +1372,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                     "recommended_server_count":           _pk_cap,
                     "ca_cri_floor":                       _floor,
                     "r_score":                            round(_r, 4),
+                    "cacri_measured":                     _measured,
                     "mission_critical":                   _crit,
                     "peak_capacity_floor":                _pk_cap,
                     "operational_carbon_saved_kgco2e_yr": round(_op_yr_g / 1000, 1),
@@ -1428,6 +1430,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                     "recommended_server_count": _op_cap,
                     "ca_cri_floor":            _floor,
                     "r_score":                 round(_r, 4),
+                    "cacri_measured":          _measured,
                     "mission_critical":        _crit,
                     "peak_hours":              f"{_pk_s_hr:02d}:00–{_pk_e_hr:02d}:00",
                     "off_peak_hours":          f"{_pk_e_hr:02d}:00–{_pk_s_hr:02d}:00",
