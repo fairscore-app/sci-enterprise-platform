@@ -51,13 +51,21 @@ def _ensure_codebert() -> bool:
     if _codebert_ok:
         return True
     try:
-        import torch  # noqa: F401
+        import torch
         from transformers import AutoTokenizer, AutoModel
-        log.info("[CodeBERT] Loading from %s ...", MODEL_DIR)
-        _tokenizer   = AutoTokenizer.from_pretrained(
-            "microsoft/codebert-base", cache_dir=MODEL_DIR)
-        _model       = AutoModel.from_pretrained(
-            "microsoft/codebert-base", cache_dir=MODEL_DIR)
+        # PyTorch 2.6 changed torch.load default to weights_only=True, which
+        # breaks microsoft/codebert-base (old pytorch_model.bin format, no safetensors).
+        # Patch to restore pre-2.6 behaviour for this trusted model load.
+        _orig_load = torch.load
+        torch.load = lambda *a, **kw: _orig_load(*a, **{**{'weights_only': False}, **kw})
+        try:
+            log.info("[CodeBERT] Loading from %s ...", MODEL_DIR)
+            _tokenizer = AutoTokenizer.from_pretrained(
+                "microsoft/codebert-base", cache_dir=MODEL_DIR)
+            _model = AutoModel.from_pretrained(
+                "microsoft/codebert-base", cache_dir=MODEL_DIR)
+        finally:
+            torch.load = _orig_load
         _model.eval()
         _codebert_ok = True
         log.info("[CodeBERT] Ready")
