@@ -3,7 +3,8 @@
 # Usage: docker compose -f docker-compose.minipc.yml up -d
 services:
   language-optimizer:
-    image: ghcr.io/fairscore-sci/sci-enterprise-platform/language-optimizer:latest
+    image: ghcr.io/fairscore-app/sci-enterprise-platform/language-optimizer:latest
+    platform: linux/amd64
     container_name: sci-language-optimizer
     env_file: .env.prod
     volumes:
@@ -14,24 +15,25 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 1200s
 
   backend:
-    image: ghcr.io/fairscore-sci/sci-enterprise-platform/backend:latest
+    image: ghcr.io/fairscore-app/sci-enterprise-platform/backend:latest
+    platform: linux/amd64
     container_name: sci-enterprise-backend
     env_file: .env.prod
     volumes:
       - ./data:/app/data:ro
     depends_on:
-      language-optimizer:
-        condition: service_healthy
+      - language-optimizer
     restart: unless-stopped
 
   frontend:
-    image: ghcr.io/fairscore-sci/sci-enterprise-platform/frontend:latest
+    image: ghcr.io/fairscore-app/sci-enterprise-platform/frontend:latest
+    platform: linux/amd64
     container_name: sci-enterprise-frontend
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - backend
     restart: unless-stopped
