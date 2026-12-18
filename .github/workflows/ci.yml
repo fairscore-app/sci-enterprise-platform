@@ -247,7 +247,6 @@ jobs:
           cache-from: type=registry,ref=${{ env.IMAGE_FRONTEND }}:cache
 
       - name: Push language-optimizer image
-        if: needs.changes.outputs.lo == 'true'
         uses: docker/build-push-action@v5
         with:
           context: services/language-optimizer
