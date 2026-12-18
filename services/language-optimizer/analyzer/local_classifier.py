@@ -57,7 +57,7 @@ def _ensure_codebert() -> bool:
         # breaks microsoft/codebert-base (old pytorch_model.bin format, no safetensors).
         # Patch to restore pre-2.6 behaviour for this trusted model load.
         _orig_load = torch.load
-        torch.load = lambda *a, **kw: _orig_load(*a, **{**{'weights_only': False}, **kw})
+        torch.load = lambda *a, **kw: _orig_load(*a, **{**kw, 'weights_only': False})
         try:
             log.info("[CodeBERT] Loading from %s ...", MODEL_DIR)
             _tokenizer = AutoTokenizer.from_pretrained(
