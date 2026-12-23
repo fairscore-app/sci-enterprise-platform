@@ -186,9 +186,9 @@ class TestComputeSciPipeline:
         assert r_net["total_energy_kwh"] > r_no_net["total_energy_kwh"]
 
     def test_network_energy_coefficient(self):
-        # 1 Gbps for 1 hour over 3600s = 3600 GB transferred
-        # energy = 3600 GB * NET_COEFF_KWH_PER_GB
-        expected_net_energy = 1.0 * 3600 * NET_COEFF_KWH_PER_GB
+        # 1 Gbps for 1 hour over 3600s = 3600 Gbits / 8 = 450 GB transferred
+        # energy = 450 GB * NET_COEFF_KWH_PER_GB
+        expected_net_energy = (1.0 / 8) * 3600 * NET_COEFF_KWH_PER_GB
         r_net    = self._run(net_gbps=1.0, avg_cpu=0, avg_mem=0, tdp=0, pue=1.0)
         r_no_net = self._run(net_gbps=0,   avg_cpu=0, avg_mem=0, tdp=0, pue=1.0)
         assert r_net["total_energy_kwh"] - r_no_net["total_energy_kwh"] == pytest.approx(

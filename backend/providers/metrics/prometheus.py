@@ -77,10 +77,10 @@ class PrometheusProvider(MetricsProvider):
 
         cpu    = self._scalar(self._query(f'avg(ucp_engine_container_cpu_percent{{{sel},type="cpu"}})'))
         mem    = self._scalar(self._query(f'avg(ucp_engine_container_memory_usage_percent{{{sel}}})'))
-        net_gb = self._scalar(self._query(
+        net_gbps = self._scalar(self._query(
             f'(sum(rate(ucp_engine_container_network_rx_bytes_total{{{net_sel}}}[1h]))'
             f' + sum(rate(ucp_engine_container_network_tx_bytes_total{{{net_sel}}}[1h])))'
-            f' * 3600 / 1e9'
+            f' * 8 / 1e9'
         ))
 
         if cpu is None and mem is None:
@@ -89,7 +89,7 @@ class PrometheusProvider(MetricsProvider):
         return {
             "cpu_utilization_percent":    round(max(cpu    or 0.0, 0.0), 1),
             "memory_utilization_percent": round(min(max(mem or 0.0, 0.0), 100.0), 1),
-            "network_egress_gbps":        round((net_gb or 0.0) / 3600.0, 6),
+            "network_egress_gbps":        round((net_gbps or 0.0), 6),
             "source":                     self.source_label,
             "timestamp":                  datetime.now(timezone.utc).isoformat(),
         }
