@@ -50,8 +50,8 @@ def compute_sci_pipeline(
     # 2. Memory energy
     mem_energy = mem_gb * (avg_mem / 100.0) * MEM_COEFF_KWH_PER_GB_HR * dur_h
 
-    # 3. Network energy (Gbps → GB: × dur_s, then × kWh/GB coefficient)
-    net_energy = net_gbps * dur_s * NET_COEFF_KWH_PER_GB
+    # 3. Network energy (Gbps → GB: ÷ 8 × dur_s, then × kWh/GB coefficient)
+    net_energy = (net_gbps / 8) * dur_s * NET_COEFF_KWH_PER_GB
 
     # 4. Total IT + PUE
     it_energy    = cpu_energy + mem_energy + net_energy
