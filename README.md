@@ -341,4 +341,9 @@ Open an issue at [github.com/fairscore-app/sci-enterprise-platform/issues](https
 ---
 
 ## License
-MIT
+
+The code is released under the [MIT License](LICENSE), © 2026 Clifton Reddy.
+
+The FairScore name and logo are not covered by the MIT License. You're welcome to
+say that your project is based on FairScore, but please don't use the name or logo
+in a way that suggests it is the official project or endorsed by it.

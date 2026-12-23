@@ -2460,7 +2460,11 @@ export default function App() {
         </div>
         {/* Copyright bar */}
         <div style={{ padding:'12px 24px', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:12 }}>
-          <span style={{ fontSize:13, color:T.dim }}>© {new Date().getFullYear()} FairScore by PrakCode Tech. All rights reserved.</span>
+          <span style={{ fontSize:13, color:T.dim }}>
+  © {new Date().getFullYear()} Clifton Reddy. Open source under the{' '}
+  <a href="https://github.com/fairscore-app/sci-enterprise-platform/blob/main/LICENSE"
+     target="_blank" rel="noopener noreferrer" style={{ color:T.dim }}>MIT License</a>.
+</span>
           <a href="mailto:info@fairscore.app?subject=Feedback" style={{ fontSize:13, color:T.dim, textDecoration:'none', transition:'color .15s' }}
             onMouseEnter={e => e.target.style.color=T.green}
             onMouseLeave={e => e.target.style.color=T.dim}>
