@@ -20,7 +20,7 @@ const T = {
 // ══════════════════════════════════════════════════════════════════════════════
 const EPA = {
   gCO2_per_car_year:        4_600_000,  // average passenger vehicle
-  gCO2_per_tree_year:          21_000,  // urban tree sequestration
+  gCO2_per_tree_year:          17_300,  // urban tree sequestration (EPA equivalency calculator)
   gCO2_per_mile_driven:           404,
   gCO2_per_smartphone_charge:    8.22,
   kWh_per_home_year:            7_200,  // average US home
@@ -1091,8 +1091,16 @@ export default function App() {
 
   // ── render ────────────────────────────────────────────────────────────────
   const _allVisible = [...apps, ...customApps].filter(it => visibleApps === null || visibleApps.has(it.app.app_name));
-  const _sciMin = Math.min(..._allVisible.map(it => it.app.sci));
-  const _sciMax = Math.max(..._allVisible.map(it => it.app.sci));
+
+  // Build per-functional-unit SCI ranges — only rank within the same unit
+  const _sciRangeByUnit = {};
+  _allVisible.forEach(it => {
+    const fu = it.app.functional_unit;
+    if (!_sciRangeByUnit[fu]) _sciRangeByUnit[fu] = { min: Infinity, max: -Infinity, count: 0 };
+    _sciRangeByUnit[fu].min   = Math.min(_sciRangeByUnit[fu].min, it.app.sci);
+    _sciRangeByUnit[fu].max   = Math.max(_sciRangeByUnit[fu].max, it.app.sci);
+    _sciRangeByUnit[fu].count += 1;
+  });
 
   return (
     <>
@@ -1181,7 +1189,10 @@ export default function App() {
                 <div data-tour="app-list" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
                   {visible.map((item) => {
                     const app = item.app;
-                    const color = getSCIColor(app.sci, _sciMin, _sciMax);
+                    const _fuRange = _sciRangeByUnit[app.functional_unit];
+                    const color = (_fuRange && _fuRange.count >= 2)
+                      ? getSCIColor(app.sci, _fuRange.min, _fuRange.max)
+                      : T.text;
                     return (
                       <div key={app.app_name}
                         onClick={() => selectApp(item)}
@@ -1221,9 +1232,12 @@ export default function App() {
                               ['prometheus-live','digitalocean-live','azure-devops-live','cloudflare-live','google-analytics-live'].some(s => [app.metrics_source, app.functional_unit_source].includes(s)) ? <><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>live metrics</> : <><FileText size={10} style={{verticalAlign:'middle',marginRight:3}}/>static metrics</>
                             )}
                           </Badge>
-                          {app.grid_source && app.grid_source !== 'static-fallback' && (
-                            <Badge color={T.blue}><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>{app.grid_source.startsWith('eia') ? 'eia grid' : app.grid_source}</Badge>
-                          )}
+                          {app.grid_source === 'static-fallback'
+                            ? <Badge color={T.amber} title="Grid intensity is a regional estimate, not live data"><TriangleAlert size={10} style={{verticalAlign:'middle',marginRight:3}}/>est. grid</Badge>
+                            : app.grid_source === 'eia-stale'
+                            ? <Badge color={T.amber} title="Live EIA data unavailable — showing last known reading"><TriangleAlert size={10} style={{verticalAlign:'middle',marginRight:3}}/>grid (cached)</Badge>
+                            : app.grid_source && <Badge color={T.blue}><Zap size={10} style={{verticalAlign:'middle',marginRight:3}}/>{app.grid_source.startsWith('eia') ? 'eia grid' : app.grid_source}</Badge>
+                          }
                         </div>
                         <div style={{ fontSize:32, fontWeight:700, color, marginBottom:8 }}>{fmtSCI(app.sci)}</div>
                         <div style={{ fontSize:11, color:T.dim, marginBottom:12 }}>gCO₂eq / {app.functional_unit}</div>
@@ -1327,7 +1341,7 @@ export default function App() {
                     <span style={{ color:T.text, fontWeight:600 }}>{selectedApp.scope3_user_country} ({selectedApp.scope3_user_em_zone})</span>
                     <span style={{ color:T.dim }}>Grid:</span>
                     <span style={{ color:T.blue }}>{selectedApp.scope3_user_grid_gco2_kwh} gCO₂/kWh</span>
-                    <span style={{ color:T.dim }}>Model: {selectedApp.scope3_kwh_per_streaming_hour} kWh/streaming-hr (IEA 2023)</span>
+                    <span style={{ color:T.dim }}>Model: {selectedApp.scope3_kwh_per_streaming_hour} kWh/streaming-hr (Carbon Trust 2021, Netflix)</span>
                   </div>
                 </Card>
               )}
@@ -1563,14 +1577,25 @@ export default function App() {
               <Card title="Optimization Recommendations" badge={`${recommendations.length} found`} style={{ marginBottom:20 }}>
                 {/* Summary callout */}
                 {(() => {
-                  const totalCarbon = recommendations.reduce((s, r) => s + (r.carbon_reduction_gco2e || 0), 0);
-                  const totalMonthlySaved = recommendations.reduce((s, r) => s + (r.cost_savings_per_month_usd > 0 ? r.cost_savings_per_month_usd : 0), 0);
+                  // Region relocations are mutually exclusive — count only the best one
+                  const regionRecs = recommendations.filter(r => r.type === 'region_relocation');
+                  const hasMultipleRegions = regionRecs.length > 1;
+                  let seenRegion = false;
+                  const countable = recommendations.filter(r => {
+                    if (r.type === 'region_relocation') {
+                      if (seenRegion) return false;
+                      seenRegion = true;
+                    }
+                    return true;
+                  });
+                  const totalCarbon = countable.reduce((s, r) => s + (r.carbon_reduction_gco2e || 0), 0);
+                  const totalMonthlySaved = countable.reduce((s, r) => s + (r.cost_savings_per_month_usd > 0 ? r.cost_savings_per_month_usd : 0), 0);
                   if (totalCarbon <= 0 && totalMonthlySaved <= 0) return null;
                   const fmtMoney = n => n >= 1000 ? `$${(n/1000).toFixed(1)}k` : `$${Number(n).toFixed(0)}`;
                   return (
                     <div style={{ background:`${T.green}18`, border:`1px solid ${T.green}55`, borderRadius:8, padding:16, marginBottom:16 }}>
                       <div style={{ color:T.green, fontWeight:700, fontSize:13, marginBottom:10 }}>
-                        Combined Impact — All {recommendations.length} Recommendations
+                        Combined Impact — All {countable.length} Recommendations
                       </div>
                       <div style={{ display:'flex', gap:24, flexWrap:'wrap' }}>
                         {totalCarbon > 0 && (
@@ -1590,6 +1615,11 @@ export default function App() {
                           </div>
                         )}
                       </div>
+                      {hasMultipleRegions && (
+                        <div style={{ marginTop:10, fontSize:11, color:T.dim }}>
+                          Region relocation options are mutually exclusive — only the best region move is counted above. Pick one destination.
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -1731,7 +1761,7 @@ export default function App() {
                             {rec.hourly_data && (
                               <div>
                                 <div style={{ fontSize:11, color:T.dim, marginBottom:6 }}>
-                                  7-day avg grid intensity by hour — green = best 4-hour window ({rec.eia_respondent}, UTC)
+                                  Recent grid intensity by hour — green = best 4-hour window ({rec.eia_respondent}, UTC)
                                 </div>
                                 <SparkLine
                                   hourlyData={rec.hourly_data}
@@ -1746,6 +1776,11 @@ export default function App() {
                               {rec.best_window_intensity && <div><strong>Window avg:</strong> {rec.best_window_intensity} gCO₂/kWh</div>}
                               {rec.avg_intensity && <div><strong>Daily avg:</strong> {rec.avg_intensity} gCO₂/kWh</div>}
                             </div>
+                            {rec.workload_pattern === 'ci_build' && (
+                              <div style={{ fontSize:11, color:T.dim, marginTop:4 }}>
+                                Saving assumes scheduled builds shift to this window. Developer-triggered runs cannot always be rescheduled — actual savings will be proportional to how many builds can be deferred.
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -1835,9 +1870,10 @@ export default function App() {
                                   {rec.details?.r_score}
                                 </span>
                               </div>
-                              <div>
+                              <div title={rec.details?.ca_cri_floor === 1 ? "Floor of 1 means no built-in redundancy — if the remaining server fails, the app will be fully unavailable" : undefined}>
                                 <strong>CA-CRI floor:</strong>{' '}
-                                {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''}
+                                {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''}{' '}
+                                {rec.details?.ca_cri_floor === 1 && <span style={{ color:T.amber }} title="No redundancy — a single-server failure means 100% outage">⚠ no redundancy</span>}
                               </div>
                               <div>
                                 <strong>Mission critical:</strong>{' '}
@@ -1866,7 +1902,7 @@ export default function App() {
                                 </div>
                               )}
                               {rec.subtype === 'decommission' && rec.details?.boavizta_te_kg_co2e_per_server && (
-                                <div title="How much CO₂ it took to manufacture each server — from Boavizta hardware lifecycle database">
+                                <div title="Estimated from server class (conservative lookup — cloud VM ≈ 100 kg, on-prem ≈ 120 kg CO₂eq)">
                                   <strong>Mfg carbon:</strong>{' '}
                                   {rec.details.boavizta_te_kg_co2e_per_server} kg CO₂eq
                                   <span style={{ color:T.dim }}> ({rec.details.boavizta_category})</span>
@@ -1901,12 +1937,12 @@ export default function App() {
                                 </div>
 
                                 <div style={{ marginBottom:10 }}>
-                                  <span style={{ color:T.green, fontWeight:600 }}>Why {rec.details?.current_server_count - rec.details?.recommended_server_count} server{(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 's' : ''} can be retired:</span> Your peak load fits on {rec.details?.recommended_server_count} server{rec.details?.recommended_server_count !== 1 ? 's' : ''}. The CA-CRI floor confirms {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''} is the minimum safe fleet size. Since you currently run {rec.details?.current_server_count}, the {rec.details?.current_server_count - rec.details?.recommended_server_count} extra {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'are' : 'is'} redundant — removing {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'them' : 'it'} reduces carbon without risk.
+                                  <span style={{ color:T.green, fontWeight:600 }}>Why {rec.details?.current_server_count - rec.details?.recommended_server_count} server{(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 's' : ''} can be retired:</span> Your peak load fits on {rec.details?.recommended_server_count} server{rec.details?.recommended_server_count !== 1 ? 's' : ''}. The CA-CRI floor confirms {rec.details?.ca_cri_floor} server{rec.details?.ca_cri_floor !== 1 ? 's' : ''} is the minimum safe fleet size. Since you currently run {rec.details?.current_server_count}, the {rec.details?.current_server_count - rec.details?.recommended_server_count} extra {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'are' : 'is'} redundant — removing {(rec.details?.current_server_count - rec.details?.recommended_server_count) !== 1 ? 'them' : 'it'} reduces carbon without compromising the CA-CRI floor. Validate against your incident history before acting.
                                 </div>
 
                                 {rec.details?.server_age_years !== undefined && (
                                   <div>
-                                    <span style={{ color:T.blue, fontWeight:600 }}>Hardware age ({rec.details.server_age_years} yr, {rec.details.remaining_life_years} yr left):</span> Server lifespan is typically 4 years. With {rec.details.remaining_life_years} year{rec.details.remaining_life_years !== 1 ? 's' : ''} of usable life remaining on the hardware being retired, the embodied carbon from manufacturing that server has already been partly "spent" — only the remaining share ({Math.round((rec.details.remaining_life_years / 4) * 100)}%) counts as a saving. This value comes from the <em>Server Age</em> field under Redundancy &amp; Resilience when adding your app (default: 2 years).
+                                    <span style={{ color:T.blue, fontWeight:600 }}>Hardware age ({rec.details.server_age_years} yr, {rec.details.remaining_life_years} yr left):</span> Boavizta puts this hardware category at a {rec.details.boavizta_el_years}-year lifespan. With {rec.details.remaining_life_years} year{rec.details.remaining_life_years !== 1 ? 's' : ''} of usable life remaining on the hardware being retired, the embodied carbon from manufacturing that server has already been partly "spent" — only the remaining share ({Math.round((rec.details.remaining_life_years / (rec.details.boavizta_el_years || 4)) * 100)}%) counts as a saving. This value comes from the <em>Server Age</em> field under Redundancy &amp; Resilience when adding your app (default: 2 years).
                                   </div>
                                 )}
                               </div>
@@ -2432,7 +2468,7 @@ export default function App() {
               <strong style={{ color:T.text }}>SCI = (E × I + M) / R</strong><br/>
               E — operational energy (kWh)<br/>
               I — grid carbon intensity (gCO₂/kWh)<br/>
-              M — embodied carbon (hardware manufacturing)<br/>
+              M — embodied carbon (hardware lifecycle)<br/>
               R — functional unit (page views, builds…)<br/>
               <span style={{ fontSize:11 }}>GSF Software Carbon Intensity specification</span>
             </div>

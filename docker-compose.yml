@@ -70,6 +70,7 @@ services:
       - ./data:/app/data:ro
       - ${KUBECONFIG_DIR:-./ucp-bundle}:/app/kubeconfig:ro
       - ${GA4_CREDENTIALS_FILE:-./ga4-service-account.json}:/app/ga4-credentials.json:ro
+      - provider-cache:/app/cache
     ports:
       - "5000:5000"
     depends_on:
@@ -87,3 +88,4 @@ services:
 
 volumes:
   codebert-models:
+  provider-cache:

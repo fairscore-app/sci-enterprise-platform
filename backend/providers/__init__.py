@@ -72,6 +72,9 @@ from .embodied import BoaviztaProvider
 # ── Pricing ───────────────────────────────────────────────────────────────────
 from .pricing import LiveCloudPricing
 
+# ── Utilities ─────────────────────────────────────────────────────────────────
+from .utilities import CacheStore, HistoricalTimeshiftingProvider
+
 __all__ = [
     # ABCs
     "GridIntensityProvider",
@@ -104,6 +107,9 @@ __all__ = [
     "BoaviztaProvider",
     # Pricing
     "LiveCloudPricing",
+    # Utilities
+    "CacheStore",
+    "HistoricalTimeshiftingProvider",
     # Config dataclasses
     "KubernetesConfig",
     "GridConfig",
@@ -187,9 +193,10 @@ class Providers:
     metrics:          MetricsProvider
     functional_units: list[FunctionalUnitProvider]
     replicas:         ReplicaProvider
-    eia:              EIAGridIntensityProvider  | None = None
-    em:               ElectricityMapsProvider  | None = None
-    wt:               WattTimeProvider         | None = None
+    eia:              EIAGridIntensityProvider       | None = None
+    em:               ElectricityMapsProvider       | None = None
+    wt:               WattTimeProvider              | None = None
+    hist_shifting:    HistoricalTimeshiftingProvider | None = None
 
 
 # ── Factory ───────────────────────────────────────────────────────────────────
@@ -289,9 +296,11 @@ def build_providers(
     else:
         replicas = NullReplicaProvider()
 
-    eia = EIAGridIntensityProvider(api_key=gcfg.eia_key) if gcfg.eia_key else None
-    em  = ElectricityMapsProvider(gcfg.em_token)         if gcfg.em_token else None
-    wt  = WattTimeProvider(gcfg.wt_user, gcfg.wt_pass)  if (gcfg.wt_user and gcfg.wt_pass) else None
+    cache_store   = CacheStore("/app/cache/provider_cache.json") if gcfg.eia_key else None
+    eia           = EIAGridIntensityProvider(api_key=gcfg.eia_key, cache_store=cache_store) if gcfg.eia_key else None
+    em            = ElectricityMapsProvider(gcfg.em_token)         if gcfg.em_token else None
+    wt            = WattTimeProvider(gcfg.wt_user, gcfg.wt_pass)  if (gcfg.wt_user and gcfg.wt_pass) else None
+    hist_shifting = HistoricalTimeshiftingProvider(api_key=gcfg.eia_key, cache_store=cache_store) if gcfg.eia_key else None
 
     return Providers(
         grid             = active_grid,
@@ -301,4 +310,5 @@ def build_providers(
         eia              = eia,
         em               = em,
         wt               = wt,
+        hist_shifting    = hist_shifting,
     )

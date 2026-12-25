@@ -894,6 +894,14 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 _dest_zone, region.get("watttime_region"), _dest_fallback,
                 eia_respondent=_dest_respondent,
             )
+            # Lazily pre-warm hist_shifting for this destination zone in the background
+            if _p.hist_shifting and not _p.hist_shifting.is_cached(_dest_respondent):
+                def _warm(r=_dest_respondent, hs=_p.hist_shifting):
+                    try:
+                        hs.get_saving(r)
+                    except Exception as _e:
+                        print(f"[startup] lazy hist-shifting {r}: {_e}", flush=True)
+                _threading.Thread(target=_warm, daemon=True).start()
         elif _p.em and _dest_zone:
             dest_grid = _p.em.get_intensity_cached(
                 _dest_zone, region.get("watttime_region"), _dest_fallback,
@@ -1261,18 +1269,34 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                         "eia_respondent":            _eia_respondent,
                     })
         else:
-            # No live EIA data — static hint if region has typical_best_hours
+            # Grid too flat today — try historical average as fallback
             if region_info and region_info.get("typical_best_hours"):
-                recommendations.append({
-                    "type":                     "time_shifting",
-                    "priority":                 "low",
-                    "title":                    "Schedule during low-carbon hours",
-                    "carbon_reduction_percent":  15,
-                    "workload_pattern":          workload_pattern,
-                    "notes": (
+                _hist = None
+                if _p.hist_shifting and _eia_respondent:
+                    _hist = _p.hist_shifting.get_saving(_eia_respondent)
+
+                if _hist:
+                    _notes = (
+                        f"Grid was {_hist['savings_pct']}% cleaner during the typical best window "
+                        f"({region_info['typical_best_hours']}) on average across the last 90 days "
+                        f"({_hist['day_count']} days of data). "
+                        "No significant saving window was found in today's grid — this figure is based on historical patterns."
+                    )
+                else:
+                    _notes = (
                         f"Typical best window: {region_info['typical_best_hours']}. "
-                        "Enable EIA data source for real-time grid analysis."
-                    ),
+                        "No significant saving window in today's grid data."
+                    )
+
+                recommendations.append({
+                    "type":             "time_shifting",
+                    "priority":         "low",
+                    "title":            "Schedule during typical low-carbon hours",
+                    "workload_pattern": workload_pattern,
+                    "notes":            _notes,
+                    **({"carbon_reduction_percent": _hist["savings_pct"],
+                        "carbon_reduction_gco2e":   round(current_carbon * _hist["savings_pct"] / 100, 2),
+                        "historical_day_count":     _hist["day_count"]} if _hist else {}),
                 })
 
     # ────────────────────────────────────────────────────────────────────────
@@ -1366,6 +1390,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 "embodied_carbon_savings_kgco2e":   round(_emb_kg, 1),
                 "total_carbon_savings_kgco2e":      round(_total_kg, 1),
                 "cost_savings_per_month_usd":       _csave_mo,
+                "cost_savings_per_year_usd":        round(_csave_mo * 12, 2) if _csave_mo else None,
                 "cost_delta_direction":             "cheaper" if _csave_mo else None,
                 "details": {
                     "current_server_count":               _sc5_count,
@@ -1424,6 +1449,7 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
                 "carbon_reduction_percent": _cpct,
                 "carbon_reduction_gco2e":   round(_op_day_g, 2),
                 "cost_savings_per_month_usd": _csave_mo,
+                "cost_savings_per_year_usd":  round(_csave_mo * 12, 2) if _csave_mo else None,
                 "cost_delta_direction":     "cheaper" if _csave_mo else None,
                 "details": {
                     "current_server_count":    _sc5_count,
@@ -2170,6 +2196,44 @@ def _prewarm_pricing():
         print(f"[startup] pricing cache pre-warm error: {_exc}", flush=True)
 
 _threading.Thread(target=_prewarm_pricing, daemon=True).start()
+
+
+def _prewarm_historical_timeshifting():
+    """
+    Pre-compute the rolling 90-day historical time-shifting average for every
+    non-continuous workload app that has an EIA respondent configured.
+    Runs once at startup so the first recommendations request finds a warm cache.
+    """
+    import time as _time
+    _time.sleep(15)  # let other pre-warms start first
+    p = _get_providers()
+    if not p.hist_shifting:
+        return
+    # Collect EIA respondents for regions used by non-continuous workload apps
+    _respondents: set[str] = set()
+    for app_data in _apps_cache.values():
+        cfg   = app_data["config"]
+        wp    = cfg.get("workload_pattern", {})
+        wtype = (wp if isinstance(wp, str) else wp.get("type", "")).lower()
+        if not any(x in wtype for x in ("ci", "build", "burst", "batch", "scheduled", "demand")):
+            continue
+        region_name = cfg.get("server_config", {}).get("region", "")
+        rinfo = next((r for r in _regions_cache if r["name"] == region_name), None)
+        if rinfo and rinfo.get("eia_respondent") and rinfo.get("typical_best_hours"):
+            _respondents.add(rinfo["eia_respondent"])
+    for respondent in _respondents:
+        try:
+            result = p.hist_shifting.get_saving(respondent)
+            if result:
+                print(
+                    f"[startup] historical time-shifting {respondent}: "
+                    f"{result['savings_pct']}% over {result['day_count']} days",
+                    flush=True,
+                )
+        except Exception as _exc:
+            print(f"[startup] historical time-shifting error {respondent}: {_exc}", flush=True)
+
+_threading.Thread(target=_prewarm_historical_timeshifting, daemon=True).start()
 
 
 if __name__ == "__main__":
