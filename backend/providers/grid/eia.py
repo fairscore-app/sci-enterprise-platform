@@ -18,6 +18,7 @@ import requests as http
 from .base import GridIntensityProvider, GridIntensityResult, _static_intensity as _static
 
 _HEALTH_CHECK_TTL = 300
+_NS = "eia_grid"  # CacheStore namespace
 
 
 class EIAGridIntensityProvider(GridIntensityProvider):
@@ -37,12 +38,35 @@ class EIAGridIntensityProvider(GridIntensityProvider):
         "OTH": 300,   # other (conservative average)
     }
 
-    def __init__(self, api_key: str, cache_ttl: int = 3600) -> None:
-        self._key       = api_key
-        self._cache_ttl = cache_ttl
+    def __init__(self, api_key: str, cache_ttl: int = 3600, cache_store=None) -> None:
+        self._key        = api_key
+        self._cache_ttl  = cache_ttl
+        self._store      = cache_store
         self._cache: dict[str, tuple[GridIntensityResult, float]] = {}
         self._health_ok: bool | None = None
         self._health_ts: float = 0.0
+        self._load_from_disk()
+
+    def _load_from_disk(self) -> None:
+        if not self._store:
+            return
+        namespace = self._store._data.get(_NS, {})
+        for key, entry in namespace.items():
+            try:
+                self._cache[key] = (entry["result"], entry["ts"])
+            except (KeyError, TypeError):
+                pass
+
+    def _save_to_disk(self, key: str, result: GridIntensityResult, ts: float) -> None:
+        if self._store:
+            self._store.set(_NS, key, {"result": dict(result), "ts": ts})
+
+    def _stale_or_static(self, eia_respondent: str, fallback_gco2: float) -> GridIntensityResult:
+        if eia_respondent in self._cache:
+            result, _ = self._cache[eia_respondent]
+            print(f"[eia] serving stale cache for {eia_respondent}", flush=True)
+            return {**result, "source": "eia-stale"}
+        return _static(fallback_gco2, eia_respondent)
 
     @property
     def source_label(self) -> str:
@@ -82,7 +106,7 @@ class EIAGridIntensityProvider(GridIntensityProvider):
 
             if not rows:
                 print(f"[eia] no data for respondent={eia_respondent}", flush=True)
-                return _static(fallback_gco2, eia_respondent)
+                return self._stale_or_static(eia_respondent, fallback_gco2)
 
             latest_period = rows[0]["period"]
             gen_by_fuel: dict[str, float] = {}
@@ -97,7 +121,7 @@ class EIAGridIntensityProvider(GridIntensityProvider):
 
             total_mwh = sum(gen_by_fuel.values())
             if total_mwh <= 0:
-                return _static(fallback_gco2, eia_respondent)
+                return self._stale_or_static(eia_respondent, fallback_gco2)
 
             weighted = sum(
                 mwh * self._EMISSION_FACTORS.get(fuel, self._EMISSION_FACTORS["OTH"])
@@ -110,7 +134,9 @@ class EIAGridIntensityProvider(GridIntensityProvider):
                 "source":             "eia-live",
                 "region":             eia_respondent,
             }
-            self._cache[eia_respondent] = (result, time.time())
+            ts = time.time()
+            self._cache[eia_respondent] = (result, ts)
+            self._save_to_disk(eia_respondent, result, ts)
             print(
                 f"[eia] {eia_respondent} period={latest_period} "
                 f"mix={dict(sorted(gen_by_fuel.items()))} → {intensity} gCO2/kWh",
@@ -120,7 +146,7 @@ class EIAGridIntensityProvider(GridIntensityProvider):
 
         except Exception as exc:
             print(f"[eia] API error for {eia_respondent}: {exc}", flush=True)
-            return _static(fallback_gco2, eia_respondent)
+            return self._stale_or_static(eia_respondent, fallback_gco2)
 
     def get_intensity_cached(self, em_zone, watttime_region, fallback_gco2, eia_respondent=None):
         if eia_respondent and eia_respondent in self._cache:

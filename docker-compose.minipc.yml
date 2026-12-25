@@ -24,6 +24,7 @@ services:
     env_file: .env.prod
     volumes:
       - ./data:/app/data:ro
+      - provider-cache:/app/cache
     depends_on:
       - language-optimizer
     restart: unless-stopped
@@ -40,3 +41,4 @@ services:
 
 volumes:
   codebert-models:
+  provider-cache:
