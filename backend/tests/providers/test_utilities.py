@@ -6,8 +6,6 @@ import json
 import time
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from providers.utilities.cache_store import CacheStore
 from providers.utilities.historical_timeshifting import HistoricalTimeshiftingProvider
 
