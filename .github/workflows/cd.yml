@@ -1,0 +1,46 @@
+name: CD
+
+on:
+  # Auto-deploy after CI completes successfully on main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Manual redeploy from GitHub Actions UI (no code push needed)
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Reason for manual redeploy"
+        required: false
+        default: "Manual redeploy"
+
+jobs:
+  deploy:
+    name: Deploy to mini PC
+    runs-on: ubuntu-latest
+    # On workflow_run: only deploy if CI succeeded. On workflow_dispatch: always deploy.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          oauth-client-id: ${{ secrets.TAILSCALE_OAUTH_CLIENT_ID }}
+          oauth-client-secret: ${{ secrets.TAILSCALE_OAUTH_CLIENT_SECRET }}
+          tags: tag:ci
+
+      - name: Pull latest images and restart
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            cd ${{ secrets.DEPLOY_PATH }}
+            git pull origin main
+            docker compose -f docker-compose.minipc.yml pull
+            docker compose -f docker-compose.minipc.yml up -d
+            docker image prune -f
