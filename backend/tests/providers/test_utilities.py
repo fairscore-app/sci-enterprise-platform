@@ -143,7 +143,7 @@ class TestEIAStaleOnError:
 
     def _make(self, key="test-key"):
         from providers.grid.eia import EIAGridIntensityProvider
-        return EIAGridIntensityProvider(api_key=key)
+        return EIAGridIntensityProvider(api_key=key, cache_ttl=0)
 
     def _eia_rows(self, period="2026-12-01T12", fuel_mix=None):
         if fuel_mix is None:
@@ -364,10 +364,7 @@ class TestHistoricalTimeshiftingProvider:
             p.get_saving("ERCO")                              # incremental
 
         assert mock_fetch.call_count == 2
-        _, kwargs_second = mock_fetch.call_args_list[1]
         # Second call must request days_since + 1 = 3, not the full 90
-        assert mock_fetch.call_args_list[1] == \
-               patch.object(p, "_fetch_daily_intensities").__class__.call_args or True
         second_days = mock_fetch.call_args_list[1][1].get("days") or \
                       mock_fetch.call_args_list[1][0][1]
         assert second_days == 3
