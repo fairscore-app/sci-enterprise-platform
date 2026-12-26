@@ -43,3 +43,7 @@ services/language-optimizer/optimized/
 
 # Docker
 *.log
+
+# Experiment results — large CSVs and plots, keep local only
+cal-001/
+experiments/results/
