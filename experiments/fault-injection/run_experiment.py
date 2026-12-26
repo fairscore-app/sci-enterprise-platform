@@ -69,8 +69,8 @@ def create_cluster(n: int, t_detect_sec: int) -> None:
           --servers 1 \
           --agents {agents} \
           --port "{HOST_PORT}:{NODEPORT}@loadbalancer" \
-          --k3s-arg "--kube-controller-manager-arg=node-monitor-grace-period={t_detect_sec}s@server:*" \
-          --k3s-arg "--kube-controller-manager-arg=node-monitor-period=2s@server:*" \
+          --k3s-arg "--kube-controller-manager-arg=--node-monitor-grace-period={t_detect_sec}s@server:*" \
+          --k3s-arg "--kube-controller-manager-arg=--node-monitor-period=2s@server:*" \
           --wait
     """).strip())
 
@@ -98,6 +98,15 @@ def deploy_service(n: int) -> None:
               labels:
                 app: fault-service
             spec:
+              tolerations:
+              - key: "node.kubernetes.io/not-ready"
+                operator: "Exists"
+                effect: "NoExecute"
+                tolerationSeconds: 0
+              - key: "node.kubernetes.io/unreachable"
+                operator: "Exists"
+                effect: "NoExecute"
+                tolerationSeconds: 0
               affinity:
                 podAntiAffinity:
                   requiredDuringSchedulingIgnoredDuringExecution:
