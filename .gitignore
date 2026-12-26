@@ -47,3 +47,4 @@ services/language-optimizer/optimized/
 # Experiment results — large CSVs and plots, keep local only
 cal-001/
 experiments/results/
+experiments/fault-injection/results/

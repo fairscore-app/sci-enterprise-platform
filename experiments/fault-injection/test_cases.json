@@ -1,0 +1,65 @@
+[
+  {
+    "run_id": "run-001",
+    "label": "N=2, detect=10s — baseline",
+    "servers": 2,
+    "t_detect_sec": 10,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-002",
+    "label": "N=3, detect=10s — more servers reduces loss",
+    "servers": 3,
+    "t_detect_sec": 10,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-003",
+    "label": "N=5, detect=10s — further scaling",
+    "servers": 5,
+    "t_detect_sec": 10,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-004",
+    "label": "N=2, detect=30s — slower detection raises loss",
+    "servers": 2,
+    "t_detect_sec": 30,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-005",
+    "label": "N=2, detect=60s — extreme detection window",
+    "servers": 2,
+    "t_detect_sec": 60,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-006",
+    "label": "N=3, detect=30s — mid-range cross-check",
+    "servers": 3,
+    "t_detect_sec": 30,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  },
+  {
+    "run_id": "run-007",
+    "label": "N=5, detect=30s — large fleet, slow detection",
+    "servers": 5,
+    "t_detect_sec": 30,
+    "rto_sec": 300,
+    "load_rate": 20,
+    "duration_sec": 300
+  }
+]
