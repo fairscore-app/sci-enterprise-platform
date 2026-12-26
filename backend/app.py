@@ -730,8 +730,10 @@ def _cacri_r_score(
     L      = min(1.0, L0 * ((1 + beta) ** years_post_support))
     impact = 1.0 / max(server_count, 1)
     D      = 1.0 - failover_share
-    psi    = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
-    return max(0.0, 1.0 - L * impact * D * psi)
+    # Detection-aware: during t_detect failover has not started so full capacity
+    # is lost; D only applies to the restore phase after detection.
+    psi    = min(1.0, (t_detect_min + D * t_restore_min) / max(t_max_min, 1))
+    return max(0.0, 1.0 - L * impact * psi)
 
 
 def _cacri_min_servers(
@@ -745,13 +747,13 @@ def _cacri_min_servers(
 ) -> int:
     """
     Minimum safe server count derived from resilience parameters.
-    Solves: N >= L * D * psi / (1 - r_threshold)
+    Solves: N >= L * psi / (1 - r_threshold)  where psi folds D into the restore phase only.
     Mission-critical and boot-exceeds-RTO apply as additional floors.
     """
     L   = min(1.0, L0 * ((1 + beta) ** years_post_support))
     D   = 1.0 - failover_share
-    psi = min(1.0, (t_detect_min + t_restore_min) / max(t_max_min, 1))
-    ldp = L * D * psi
+    psi = min(1.0, (t_detect_min + D * t_restore_min) / max(t_max_min, 1))
+    ldp = L * psi
     floor = max(1, math.ceil(ldp / (1 - r_threshold)))
     if mission_critical or vm_boot_minutes >= rto_minutes:
         return max(floor, 2)
