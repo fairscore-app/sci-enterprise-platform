@@ -1,5 +1,5 @@
 """
-Tests for CA-CRI helpers in app.py.
+Tests for CA-CRI computation in cri_engine.py.
 
 Verifies the detection-aware formula:
   psi = (t_detect + D * t_restore) / RTO
@@ -11,7 +11,29 @@ until the failure is detected.
 """
 import math
 import pytest
-from app import _cacri_r_score, _cacri_min_servers
+from cri_engine import CRIConfig, compute_r_score, compute_min_servers
+
+
+def _cacri_r_score(L0, beta, years_post_support, server_count, failover_share,
+                   t_detect_min, t_restore_min, t_max_min):
+    cfg = CRIConfig(
+        server_count=server_count, L0=L0, beta=beta,
+        years_post_support=years_post_support, failover_share=failover_share,
+        t_detect_min=t_detect_min, t_restore_min=t_restore_min, rto_min=t_max_min,
+    )
+    return compute_r_score(cfg).r_score
+
+
+def _cacri_min_servers(L0, beta, years_post_support, failover_share,
+                       t_detect_min, t_restore_min, t_max_min,
+                       mission_critical, rto_minutes, vm_boot_minutes):
+    cfg = CRIConfig(
+        server_count=2, L0=L0, beta=beta,
+        years_post_support=years_post_support, failover_share=failover_share,
+        t_detect_min=t_detect_min, t_restore_min=t_restore_min, rto_min=rto_minutes,
+        mission_critical=mission_critical, vm_boot_minutes=vm_boot_minutes,
+    )
+    return compute_min_servers(cfg).min_servers
 
 
 # shared defaults used across most tests
