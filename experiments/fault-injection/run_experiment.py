@@ -241,8 +241,17 @@ def analyze_and_write(run_dir: Path, params: dict,
     post_kill = [r for r in request_log if r["timestamp"] >= kill_time]
     failures  = [r for r in post_kill if not r["success"]]
 
-    # Detection window: from kill to when failures stop
-    t_detect_actual  = round(failures[-1]["timestamp"] - kill_time, 2) if failures else 0.0
+    # Detection window: from kill to end of the FIRST continuous failure burst.
+    # Using last-failure-time would capture nginx's periodic 10s retries and
+    # inflate t_detect to nearly the full experiment duration.
+    if failures:
+        first_failure_ts = failures[0]["timestamp"]
+        post_first = [r for r in request_log if r["timestamp"] >= first_failure_ts]
+        first_success_after = next((r for r in post_first if r["success"]), None)
+        burst_end = first_success_after["timestamp"] if first_success_after else failures[-1]["timestamp"]
+        t_detect_actual = round(burst_end - kill_time, 2)
+    else:
+        t_detect_actual = 0.0
     # Restore: in k8s with full failover (D=0), t_restore doesn't add to loss;
     # we still record it as time until success rate is fully back to N pods
     t_restore_actual = t_detect_actual  # same end-of-outage point for D=0
