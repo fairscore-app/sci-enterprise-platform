@@ -55,7 +55,7 @@ NODEPORT          = 30089
 RESULTS_DIR       = Path(__file__).parent / "results"
 SERVICE_DIR       = Path(__file__).parent / "service"
 SUCCESS_THRESHOLD = 0.99
-CPU_THRESHOLD_PCT = 70.0   # capacity floor: no server should exceed this
+CPU_THRESHOLD_PCT = 70.0   # default capacity ceiling — overridden by --cpu-ceiling
 
 
 # ── cluster + k8s helpers ─────────────────────────────────────────────────────
@@ -250,9 +250,9 @@ def compute_metrics(results: list) -> dict:
 
 # ── floors ────────────────────────────────────────────────────────────────────
 
-def compute_capacity_floor(cpu_pct: float, servers: int) -> int:
-    """Minimum servers so no surviving server exceeds CPU_THRESHOLD_PCT."""
-    return max(1, math.ceil(cpu_pct * servers / CPU_THRESHOLD_PCT))
+def compute_capacity_floor(cpu_pct: float, servers: int, cpu_ceiling: float = CPU_THRESHOLD_PCT) -> int:
+    """Minimum servers so no surviving server exceeds cpu_ceiling %."""
+    return max(1, math.ceil(cpu_pct * servers / cpu_ceiling))
 
 
 def compute_cri_floor(args) -> int:
@@ -326,6 +326,8 @@ def main():
                     help="Peak window start hour 0-23  [UI: Peak start]")
     ap.add_argument("--peak-end",          type=int,   default=None,
                     help="Peak window end hour 0-23  [UI: Peak end]")
+    ap.add_argument("--cpu-ceiling",       type=float, default=70.0,
+                    help="Max CPU %% per server before capacity floor kicks in (default 70)  [UI: CPU ceiling]")
 
     # --- experiment tuning ---
     ap.add_argument("--workers",    type=int,   default=4,
@@ -350,7 +352,7 @@ def main():
     url     = f"http://localhost:{HOST_PORT}/"
 
     # theoretical floors
-    capacity_floor = compute_capacity_floor(args.cpu_pct, args.servers)
+    capacity_floor = compute_capacity_floor(args.cpu_pct, args.servers, args.cpu_ceiling)
     cri_floor      = compute_cri_floor(args)
     recommended    = max(capacity_floor, cri_floor)
     decommission   = max(0, args.servers - recommended)
@@ -372,7 +374,7 @@ def main():
         print(f"  Peak hours         : {args.peak_start}:00 – {args.peak_end}:00")
     print(f"\n  -- Theoretical floors --")
     print(f"  Capacity floor     : {capacity_floor}  "
-          f"(CPU {args.cpu_pct}%% × {args.servers} / {CPU_THRESHOLD_PCT}%%)")
+          f"(CPU {args.cpu_pct}%% × {args.servers} / {args.cpu_ceiling}%%)")
     print(f"  CA-CRI floor       : {cri_floor}  (resilience math)")
     print(f"  Recommended        : {recommended}  (max of both)")
     print(f"  Can decommission   : {decommission} server(s)")
@@ -413,7 +415,7 @@ def main():
             "measure_sec":      args.measure,
             "settle_sec":       args.settle,
             "success_threshold": SUCCESS_THRESHOLD,
-            "cpu_threshold_pct": CPU_THRESHOLD_PCT,
+            "cpu_threshold_pct": args.cpu_ceiling,
         },
         "theoretical": {
             "capacity_floor":  capacity_floor,

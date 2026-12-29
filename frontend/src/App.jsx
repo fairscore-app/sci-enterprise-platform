@@ -366,6 +366,7 @@ export default function App() {
     cacri_warmup_buffer_min: 15,
     cacri_peak_start_hr: '',
     cacri_peak_end_hr: '',
+    cacri_cpu_ceiling_pct: 70,
   };
   const [form, setForm] = useState(BLANK_FORM);
   const [formLoading, setFormLoading] = useState(false);
@@ -688,6 +689,7 @@ export default function App() {
         cacri_warmup_buffer_min:   Number(form.cacri_warmup_buffer_min),
         ...(form.cacri_peak_start_hr !== '' && { cacri_peak_start_hr: Number(form.cacri_peak_start_hr) }),
         ...(form.cacri_peak_end_hr   !== '' && { cacri_peak_end_hr:   Number(form.cacri_peak_end_hr)   }),
+        cacri_cpu_ceiling_pct:     Number(form.cacri_cpu_ceiling_pct),
       };
       if (isOnPrem) {
         body.inline_specs = {
@@ -758,7 +760,7 @@ export default function App() {
       'app_name,My On-Prem Server',
       'provider,On-Premises',
       'region,on-prem-dc',
-      'server_count,1',
+      'server_count,2',
       'vcpus,16',
       'memory_gb,64',
       'cpu_tdp_watts,250',
@@ -768,6 +770,13 @@ export default function App() {
       'network_egress_gbps,0.1',
       'functional_unit_type,request',
       'functional_unit_per_hour,2000',
+      'workload_pattern,steady-state',
+      'cacri_peak_start_hr,8',
+      'cacri_peak_end_hr,18',
+      'cacri_cpu_ceiling_pct,70',
+      'cacri_mission_critical,false',
+      'cacri_rto_minutes,60',
+      'cacri_failover_share,0.8',
     ] : [
       'field,value',
       'app_name,My Cloud Workload',
@@ -780,6 +789,13 @@ export default function App() {
       'network_egress_gbps,0.5',
       'functional_unit_type,request',
       'functional_unit_per_hour,5000',
+      'workload_pattern,steady-state',
+      'cacri_peak_start_hr,8',
+      'cacri_peak_end_hr,18',
+      'cacri_cpu_ceiling_pct,70',
+      'cacri_mission_critical,false',
+      'cacri_rto_minutes,60',
+      'cacri_failover_share,0.8',
     ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -2268,6 +2284,7 @@ export default function App() {
                   {[
                     { label:'CPU % (per server)', key:'cpu_utilization_percent', min:0, max:100 },
                     { label:'Memory % (per server)', key:'memory_utilization_percent', min:0, max:100 },
+                    { label:'CPU ceiling % (CA-CRI)', key:'cacri_cpu_ceiling_pct', min:1, max:100 },
                   ].map(({ label, key, min, max }) => (
                     <label key={key} style={{ display:'flex', flexDirection:'column', gap:4 }}>
                       <span style={{ fontSize:12, color:T.dim }}>{label}</span>
