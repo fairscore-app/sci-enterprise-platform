@@ -21,6 +21,7 @@ import csv
 import traceback
 import subprocess
 import math
+import re
 import threading as _threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -1285,12 +1286,28 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
         _t_max      = float(_cp("t_max_min",          60.0))
         _measured   = bool(_ca_cfg.get("measured",    False))
         _crit       = bool( _cp("mission_critical",   False))
+        # 99.9%+ availability requirement implies mission-critical floor (min 2 servers)
+        _min_avail  = float((app_config.get("optimization_constraints") or {}).get("min_availability_percent", 0))
+        if _min_avail >= 99.9:
+            _crit = True
         _rto        = float(_cp("rto_minutes",        _t_max))
         _boot       = float(_cp("vm_boot_minutes",    3.0))
         _warmup_min = int(  _cp("warmup_buffer_min",  15))
         _age        = float(_cp("server_age_years",   2.0))
-        _pk_s       = _cp("peak_start_hr", None)
-        _pk_e       = _cp("peak_end_hr",   None)
+
+        # Parse peak_hours from workload_pattern ("08:00-20:00 PST") as fallback
+        _wp_dict_raw  = app_config.get("workload_pattern") if isinstance(app_config.get("workload_pattern"), dict) else {}
+        _wp_ph_raw    = _wp_dict_raw.get("peak_hours", "")
+        _wp_pk_s_def  = _wp_pk_e_def = None
+        if _wp_ph_raw:
+            _ph_m = re.match(r'(\d{1,2}):\d{2}\s*[-–]\s*(\d{1,2}):\d{2}', _wp_ph_raw)
+            if _ph_m:
+                _wp_pk_s_def = int(_ph_m.group(1))
+                _wp_pk_e_def = int(_ph_m.group(2))
+
+        _pk_s     = _cp("peak_start_hr", _wp_pk_s_def)
+        _pk_e     = _cp("peak_end_hr",   _wp_pk_e_def)
+        _cpu_ceil = float(_cp("cpu_ceiling_pct", 70.0))
 
         _has_peak = _pk_s is not None and _pk_e is not None
         _pk_s_hr  = int(_pk_s) if _has_peak else 8
@@ -1305,24 +1322,28 @@ def generate_optimization_recommendations(app_name: str, current_sci: dict) -> l
         _r     = _cri_r_score(_cri_cfg).r_score
         _floor = _cri_min_servers(_cri_cfg).min_servers
 
-        _avg_cpu = float(current_sci.get("cpu_utilization_percent", 50.0))
+        _avg_cpu    = float(current_sci.get("cpu_utilization_percent", 50.0))
+        # weekend_multiplier < 1 means weekdays carry more load than the weekly average;
+        # scale avg_cpu up to its weekday-only equivalent for the capacity floor
+        _wkend_mult = max(0.1, min(1.0, float(_wp_dict_raw.get("weekend_multiplier", 1.0))))
+        _pk_avg_cpu = min(100.0, _avg_cpu * 7.0 / (5.0 + 2.0 * _wkend_mult))
 
         if _has_peak:
-            _hcpu = _synthetic_hourly_cpu(_sc5_workload, _pk_s_hr, _pk_e_hr, _avg_cpu)
+            _hcpu = _synthetic_hourly_cpu(_sc5_workload, _pk_s_hr, _pk_e_hr, _pk_avg_cpu)
             if _pk_e_hr > _pk_s_hr:
                 _pk_cpu = _hcpu[_pk_s_hr:_pk_e_hr]
                 _op_cpu = _hcpu[:_pk_s_hr] + _hcpu[_pk_e_hr:]
             else:
                 _pk_cpu = _hcpu[_pk_s_hr:] + _hcpu[:_pk_e_hr]
                 _op_cpu = _hcpu[_pk_e_hr:_pk_s_hr]
-            _pk_max = max(_pk_cpu) if _pk_cpu else _avg_cpu
+            _pk_max = max(_pk_cpu) if _pk_cpu else _pk_avg_cpu
             _op_max = max(_op_cpu) if _op_cpu else _avg_cpu * 0.15
         else:
-            _pk_max = _avg_cpu
+            _pk_max = _pk_avg_cpu
             _op_max = _avg_cpu
 
-        _pk_cap = max(_floor, math.ceil(_pk_max * _sc5_count / 70.0))
-        _op_cap = max(_floor, math.ceil(_op_max * _sc5_count / 70.0))
+        _pk_cap = max(_floor, math.ceil(_pk_max * _sc5_count / _cpu_ceil))
+        _op_cap = max(_floor, math.ceil(_op_max * _sc5_count / _cpu_ceil))
         _rem_pk = _sc5_count - _pk_cap
         _rem_op = _sc5_count - _op_cap
 
@@ -1736,6 +1757,7 @@ def custom_sci():
             "cacri_vm_boot_minutes":   max(0.5,  min(float(body.get("cacri_vm_boot_minutes",     3.0)),   60.0)),
             "cacri_server_age_years":  max(0.0,  min(float(body.get("cacri_server_age_years",    2.0)),   20.0)),
             "cacri_warmup_buffer_min": max(0,    min(int(  body.get("cacri_warmup_buffer_min",   15)),    120)),
+            "cacri_cpu_ceiling_pct":   max(1.0,  min(float(body.get("cacri_cpu_ceiling_pct",     70.0)),  100.0)),
         }
         _ps = body.get("cacri_peak_start_hr")
         _pe = body.get("cacri_peak_end_hr")
