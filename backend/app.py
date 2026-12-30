@@ -2059,25 +2059,33 @@ def compare_all():
                     print(f"[compare] {futures[fut]} failed: {exc}", flush=True)
         results.sort(key=lambda x: (x["app"]["carbon_gco2e"], x["app"].get("functional_unit", "")))
 
-        # regional carbon intensity snapshot
-        region_intensities = []
-        for region in _regions_cache:
+        # regional carbon intensity snapshot — fetched in parallel
+        def _fetch_region(region):
             grid = _fetch_grid(
-                    em_zone=region.get("electricity_maps_zone"),
-                    fallback_gco2=region["fallback_intensity_gco2_kwh"],
-                    watttime_region=region.get("watttime_region"),
-                    eia_respondent=region.get("eia_respondent"),
-                    eia_fallback_respondent=region.get("eia_fallback_respondent"),
-                    grid_source=grid_source,
-                )
-            region_intensities.append({
+                em_zone=region.get("electricity_maps_zone"),
+                fallback_gco2=region["fallback_intensity_gco2_kwh"],
+                watttime_region=region.get("watttime_region"),
+                eia_respondent=region.get("eia_respondent"),
+                eia_fallback_respondent=region.get("eia_fallback_respondent"),
+                grid_source=grid_source,
+            )
+            return {
                 "name": region["name"],
                 "location": region["location"],
                 "provider": region.get("provider", ""),
                 "intensity_gco2_kwh": grid["intensity_gco2_kwh"],
                 "source": grid["source"],
                 "renewable_percent": region["renewable_percent"],
-            })
+            }
+
+        region_intensities = []
+        with ThreadPoolExecutor(max_workers=20) as ex:
+            reg_futures = {ex.submit(_fetch_region, r): r for r in _regions_cache}
+            for fut in as_completed(reg_futures):
+                try:
+                    region_intensities.append(fut.result())
+                except Exception as exc:
+                    print(f"[compare] region fetch failed: {exc}", flush=True)
 
         return jsonify({
             "applications": results,
