@@ -2116,11 +2116,17 @@ export default function App() {
             <BarChart data={[...regions].sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh)}>
               <XAxis dataKey="name" tick={{ fill:'#fff', fontSize:11 }} angle={-45} textAnchor="end" height={80}/>
               <YAxis tick={{ fill:'#fff', fontSize:11 }} label={{ value:'gCO₂eq/kWh', angle:-90, position:'insideLeft', fill:'#fff', fontSize:12 }}/>
-              <Tooltip contentStyle={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, fontSize:12, color:T.text }}
-                       formatter={(v,_,p) => [
-                         `${v} gCO₂/kWh (${p.payload.renewable_percent}% renewable)`,
-                         p.payload.location
-                       ]}/>
+              <Tooltip content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const d = payload[0].payload;
+                const barColor = d.source === 'static-fallback' ? '#facc15' : T.blue;
+                return (
+                  <div style={{ background:T.surf2, border:`1px solid ${T.border}`, borderRadius:6, padding:'8px 12px', fontSize:12 }}>
+                    <div style={{ color:T.dim, marginBottom:4 }}>{d.name}</div>
+                    <div style={{ color:barColor }}>{d.location} : {d.intensity_gco2_kwh} gCO₂/kWh ({d.renewable_percent}% renewable)</div>
+                  </div>
+                );
+              }}/>
               <Bar dataKey="intensity_gco2_kwh" radius={[6,6,0,0]}>
                 {regions.sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh).map((r, i) => (
                   <Cell key={i} fill={r.source === 'static-fallback' ? '#facc15' : T.blue}/>
