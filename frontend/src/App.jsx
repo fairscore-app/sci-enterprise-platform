@@ -90,72 +90,21 @@ function energyEquivalentIcon(size=13) {
   return <Home size={size} style={{verticalAlign:'middle',marginRight:4}}/>;
 }
 
-const LOADING_STEPS = [
-  'Fetching carbon intensity data…',
-  'Loading application metrics…',
-  'Calculating SCI scores…',
-  'Analysing energy consumption…',
-  'Retrieving server hardware specs…',
-  'Aggregating functional units…',
-  'Building optimisation recommendations…',
-  'Preparing FairScore dashboard…',
-];
-
-
-function LoadingGlobe() {
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    const text = setInterval(() => setStep(s => (s + 1) % LOADING_STEPS.length), 1800);
-    return () => clearInterval(text);
-  }, []);
-
+function AppsSpinner() {
   return (
-    <div style={{
-      display:'flex', alignItems:'center', justifyContent:'center',
-      minHeight:'100vh', background:T.bg,
-    }}>
+    <div style={{ textAlign:'center', padding:'48px 0', color:T.dim, fontSize:13, fontFamily:'JetBrains Mono,monospace' }}>
       <style>{`@keyframes balance{0%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}100%{transform:rotate(-10deg)}}`}</style>
-      <div style={{ textAlign:'center' }}>
-        <div style={{ marginBottom:24, userSelect:'none' }}>
-          <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
-            style={{ animation:'balance 2s ease-in-out infinite', transformOrigin:'50% 40%' }}>
-            <line x1="2" y1="7" x2="22" y2="7"/>
-            <circle cx="12" cy="7" r="1.4" fill={T.green} stroke="none"/>
-            <line x1="4.5" y1="7" x2="3" y2="15"/>
-            <line x1="4.5" y1="7" x2="6" y2="15"/>
-            <path d="M1.5 15 Q4.5 19.5 7.5 15"/>
-            <line x1="19.5" y1="7" x2="18" y2="15"/>
-            <line x1="19.5" y1="7" x2="21" y2="15"/>
-            <path d="M16.5 15 Q19.5 19.5 22.5 15"/>
-            <line x1="12" y1="8.4" x2="12" y2="21"/>
-            <line x1="9" y1="21" x2="15" y2="21"/>
-          </svg>
-        </div>
-        <div style={{ marginBottom:10 }}>
-          <div style={{ marginBottom:4 }}>
-            <span style={{ fontWeight:700, fontSize:26, letterSpacing:'-0.4px', background:'linear-gradient(90deg,#e8e6f0 20%,rgba(82,183,136,0.72) 100%)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text' }}>FairScore</span><span style={{ color:T.green, fontWeight:700, fontSize:26 }}>.app</span>
-          </div>
-          <div style={{ color:T.dim, fontSize:12, letterSpacing:'0.04em', textTransform:'uppercase' }}>
-            Enterprise SCI Platform
-          </div>
-        </div>
-        <div style={{
-          color:T.blue, fontSize:13, fontFamily:'JetBrains Mono,monospace',
-          minHeight:20, transition:'opacity .4s',
-        }}>
-          {LOADING_STEPS[step]}
-        </div>
-        <div style={{ marginTop:24, display:'flex', gap:6, justifyContent:'center' }}>
-          {LOADING_STEPS.map((_, i) => (
-            <div key={i} style={{
-              width:6, height:6, borderRadius:'50%',
-              background: i === step ? T.blue : T.border,
-              transition:'background .3s',
-            }} />
-          ))}
-        </div>
-      </div>
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
+        style={{ animation:'balance 2s ease-in-out infinite', transformOrigin:'50% 40%', display:'block', margin:'0 auto 12px' }}>
+        <line x1="2" y1="7" x2="22" y2="7"/>
+        <circle cx="12" cy="7" r="1.4" fill={T.green} stroke="none"/>
+        <line x1="4.5" y1="7" x2="3" y2="15"/><line x1="4.5" y1="7" x2="6" y2="15"/>
+        <path d="M1.5 15 Q4.5 19.5 7.5 15"/>
+        <line x1="19.5" y1="7" x2="18" y2="15"/><line x1="19.5" y1="7" x2="21" y2="15"/>
+        <path d="M16.5 15 Q19.5 19.5 22.5 15"/>
+        <line x1="12" y1="8.4" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/>
+      </svg>
+      Fetching carbon data…
     </div>
   );
 }
@@ -342,7 +291,7 @@ function FilterDropdown({ apps, visibleApps, setVisibleApps }) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
+  const [appsLoading, setAppsLoading] = useState(true);
   const [apps, setApps] = useState([]);
   const [regions, setRegions] = useState([]);
   const [visibleApps, setVisibleApps] = useState(null); // null = all checked (default)
@@ -405,7 +354,7 @@ export default function App() {
   }, [liveMode, gridProvider]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchData = async (live = liveMode, grid = gridProvider) => {
-    setLoading(true);
+    setAppsLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
@@ -415,18 +364,18 @@ export default function App() {
       console.log('Fetching data from', url);
       const r = await fetch(url);
       console.log('Response status:', r.status);
-      
+
       if (!r.ok) {
         const text = await r.text();
         throw new Error(`API error ${r.status}: ${text}`);
       }
-      
+
       const data = await r.json();
       console.log('Received data:', data);
-      
+
       setApps(data.applications || []);
       setRegions(data.regions || []);
-      
+
       if (!data.applications || data.applications.length === 0) {
         setError('No applications found. Check backend logs.');
       }
@@ -434,7 +383,7 @@ export default function App() {
       console.error('Fetch error:', e);
       setError(e.message);
     }
-    setLoading(false);
+    setAppsLoading(false);
   };
 
   // Live ADO fetch — retries while backend pre-warm is still running
@@ -1047,8 +996,6 @@ export default function App() {
     return n.toExponential(2);
   };
 
-  if (loading) return <LoadingGlobe />;
-
   if (error) {
     return (
       <>
@@ -1075,7 +1022,7 @@ export default function App() {
     );
   }
 
-  if (apps.length === 0) {
+  if (!appsLoading && apps.length === 0 && customApps.length === 0) {
     return (
       <>
         <style>{CSS}</style>
@@ -1117,6 +1064,9 @@ export default function App() {
     _sciRangeByUnit[fu].max   = Math.max(_sciRangeByUnit[fu].max, it.app.sci);
     _sciRangeByUnit[fu].count += 1;
   });
+
+  const allApps = [...apps, ...customApps];
+  const visible = allApps.filter(item => visibleApps === null || visibleApps.has(item.app.app_name));
 
   return (
     <>
@@ -1183,27 +1133,21 @@ export default function App() {
       <div className="main-content">
 
         {/* APP FILTER DROPDOWN */}
-        {(() => {
-          const allApps = [...apps, ...customApps];
-          const visible = allApps.filter(item => visibleApps === null || visibleApps.has(item.app.app_name));
-          return (
-            <>
-              <div style={{ marginBottom:12, display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
-                <FilterDropdown apps={allApps} visibleApps={visibleApps} setVisibleApps={setVisibleApps} />
-                {customApps.length > 0 && (
-                  <span style={{ fontSize:12, color:T.green }}>
-                    {customApps.length} custom app{customApps.length > 1 ? 's' : ''} added
-                  </span>
-                )}
-                {visibleApps !== null && visibleApps.size === 0 && (
-                  <span style={{ fontSize:12, color:T.amber }}>No apps selected — select at least one to compare.</span>
-                )}
-              </div>
+        <div style={{ marginBottom:12, display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+          <FilterDropdown apps={allApps} visibleApps={visibleApps} setVisibleApps={setVisibleApps} />
+          {customApps.length > 0 && (
+            <span style={{ fontSize:12, color:T.green }}>
+              {customApps.length} custom app{customApps.length > 1 ? 's' : ''} added
+            </span>
+          )}
+          {visibleApps !== null && visibleApps.size === 0 && (
+            <span style={{ fontSize:12, color:T.amber }}>No apps selected — select at least one to compare.</span>
+          )}
+        </div>
 
-              {/* APP COMPARISON GRID */}
-              <Card title="Application SCI Comparison" badge={liveMode ? 'live metrics' : 'static metrics'} style={{ marginBottom:20 }}>
-                <div data-tour="app-list" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
-                  {visible.map((item) => {
+        <Card title="Application SCI Comparison" badge={liveMode ? 'live metrics' : 'static metrics'} style={{ marginBottom:20 }}>
+          <div data-tour="app-list" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(280px, 1fr))', gap:12 }}>
+            {visible.map((item) => {
                     const app = item.app;
                     const _fuRange = _sciRangeByUnit[app.functional_unit];
                     const color = (_fuRange && _fuRange.count >= 2)
@@ -1276,11 +1220,8 @@ export default function App() {
                       </div>
                     );
                   })}
-                </div>
-              </Card>
-            </>
-          );
-        })()}
+          </div>
+        </Card>
 
         {/* SELECTED APP DETAIL */}
         {selectedApp && (
@@ -2112,6 +2053,12 @@ export default function App() {
 
         {/* REGIONAL CARBON INTENSITY */}
         <Card title="Regional Carbon Intensity Comparison">
+          <div style={{ position:'relative' }}>
+            {appsLoading && (
+              <div style={{ position:'absolute', inset:0, background:'rgba(13,17,27,0.75)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:2, borderRadius:6 }}>
+                <AppsSpinner />
+              </div>
+            )}
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={[...regions].sort((a,b) => a.intensity_gco2_kwh - b.intensity_gco2_kwh)}>
               <XAxis dataKey="name" tick={{ fill:'#fff', fontSize:11 }} angle={-45} textAnchor="end" height={80}/>
@@ -2143,6 +2090,7 @@ export default function App() {
               <span style={{ width:12, height:12, borderRadius:3, background:'#facc15', display:'inline-block' }}/>
               Static fallback
             </span>
+          </div>
           </div>
         </Card>
 
