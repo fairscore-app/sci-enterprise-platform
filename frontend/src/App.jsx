@@ -109,6 +109,56 @@ function AppsSpinner() {
   );
 }
 
+const LOADING_STEPS = [
+  'Calculating SCI scores…',
+  'Analysing energy consumption…',
+  'Retrieving server hardware specs…',
+  'Aggregating functional units…',
+  'Building optimisation recommendations…',
+  'Preparing FairScore dashboard…',
+];
+
+function LoadingGlobe() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setStep(s => (s + 1) % LOADING_STEPS.length), 1800);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:T.bg }}>
+      <style>{`@keyframes balance{0%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}100%{transform:rotate(-10deg)}}`}</style>
+      <div style={{ textAlign:'center' }}>
+        <div style={{ marginBottom:24, userSelect:'none' }}>
+          <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke={T.green} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"
+            style={{ animation:'balance 2s ease-in-out infinite', transformOrigin:'50% 40%' }}>
+            <line x1="2" y1="7" x2="22" y2="7"/>
+            <circle cx="12" cy="7" r="1.4" fill={T.green} stroke="none"/>
+            <line x1="4.5" y1="7" x2="3" y2="15"/><line x1="4.5" y1="7" x2="6" y2="15"/>
+            <path d="M1.5 15 Q4.5 19.5 7.5 15"/>
+            <line x1="19.5" y1="7" x2="18" y2="15"/><line x1="19.5" y1="7" x2="21" y2="15"/>
+            <path d="M16.5 15 Q19.5 19.5 22.5 15"/>
+            <line x1="12" y1="8.4" x2="12" y2="21"/><line x1="9" y1="21" x2="15" y2="21"/>
+          </svg>
+        </div>
+        <div style={{ marginBottom:10 }}>
+          <div style={{ marginBottom:4 }}>
+            <span style={{ fontWeight:700, fontSize:26, letterSpacing:'-0.4px', background:'linear-gradient(90deg,#e8e6f0 20%,rgba(82,183,136,0.72) 100%)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent', backgroundClip:'text' }}>FairScore</span><span style={{ color:T.green, fontWeight:700, fontSize:26 }}>.app</span>
+          </div>
+          <div style={{ color:T.dim, fontSize:12, letterSpacing:'0.04em', textTransform:'uppercase' }}>Enterprise SCI Platform</div>
+        </div>
+        <div style={{ color:T.blue, fontSize:13, fontFamily:'JetBrains Mono,monospace', minHeight:20, transition:'opacity .4s' }}>
+          {LOADING_STEPS[step]}
+        </div>
+        <div style={{ marginTop:24, display:'flex', gap:6, justifyContent:'center' }}>
+          {LOADING_STEPS.map((_, i) => (
+            <div key={i} style={{ width:6, height:6, borderRadius:'50%', background: i === step ? T.blue : T.border, transition:'background .3s' }}/>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
@@ -996,6 +1046,8 @@ export default function App() {
     return n.toExponential(2);
   };
 
+  if (appsLoading) return <LoadingGlobe />;
+
   if (error) {
     return (
       <>
@@ -1094,14 +1146,18 @@ export default function App() {
         </div>
         {/* Desktop controls — hidden on mobile */}
         <div className="header-controls header-desktop">
-          <button
+          <div
             data-tour="live-toggle"
-            className={liveMode ? 'btn-primary' : 'btn-secondary'}
             onClick={() => setLiveMode(v => !v)}
             title={liveMode ? 'Using live metrics' : 'Using static config values'}
+            style={{ display:'flex', alignItems:'center', gap:8, cursor:'pointer', padding:'5px 10px', background:T.surf2, border:`1px solid ${liveMode ? T.blue : T.border}`, borderRadius:6, userSelect:'none' }}
           >
-            <Zap size={13} style={{verticalAlign:'middle',marginRight:4}}/>{liveMode ? 'Live ON' : 'Live OFF'}
-          </button>
+            <Zap size={13} style={{ color: liveMode ? T.blue : T.dim }}/>
+            <span style={{ fontSize:13, color: liveMode ? T.text : T.dim }}>Live Metrics</span>
+            <div style={{ width:32, height:18, borderRadius:9, background: liveMode ? T.blue : T.border, position:'relative', transition:'background .2s', flexShrink:0 }}>
+              <div style={{ position:'absolute', top:2, left: liveMode ? 'calc(100% - 16px)' : 2, width:14, height:14, borderRadius:'50%', background:'#fff', transition:'left .2s' }}/>
+            </div>
+          </div>
           <GridSelect
             gridProvider={gridProvider}
             setGridProvider={setGridProvider}

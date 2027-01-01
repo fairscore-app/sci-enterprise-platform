@@ -43,7 +43,8 @@ export function GridSelect({ gridProvider, setGridProvider, availableGridProvide
           whiteSpace: 'nowrap',
         }}
       >
-        {current?.label ?? 'Grid'}
+        <span style={{ color: '#8f8da8', fontSize: 11, marginRight: 2 }}>Energy Grid</span>
+        {current?.label ?? '—'}
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style={{ flexShrink: 0 }}>
           <path d="M2 3.5L5 6.5L8 3.5" stroke="#8f8da8" strokeWidth="1.5" strokeLinecap="round"/>
         </svg>
@@ -225,7 +226,7 @@ export function HamburgerMenu({
             {/* Grid source */}
             {availableGridProviders.length > 0 && (
               <div style={{ ...rowStyle, flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
-                <span style={labelStyle}>Grid Source</span>
+                <span style={labelStyle}>Energy Grid</span>
                 <GridSelect
                   gridProvider={gridProvider}
                   setGridProvider={(v) => { setGridProvider(v); }}
